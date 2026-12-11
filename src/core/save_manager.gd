@@ -30,6 +30,7 @@ func save_game() -> bool:
 	var data := {
 		"version": VERSION,
 		"flags": StoryFlags.to_dict(),
+		"car": CarConfig.to_dict(),
 		"time": TimeManager.get_hours(),
 		"weather": _weather_id(),
 		"player": _player_pos(),
@@ -60,6 +61,10 @@ func apply_loaded() -> void:
 	var flags: Dictionary = data.get("flags", {})
 	if flags is Dictionary:
 		StoryFlags.from_dict(flags)
+	var car: Variant = data.get("car", {})
+	if car is Dictionary and not (car as Dictionary).is_empty():
+		CarConfig.from_dict(car)
+		CarConfig.notify_changed()
 	TimeManager.set_time(float(data.get("time", TimeManager.START_HOURS)))
 	var weather: Variant = data.get("weather", "")
 	if weather is String and not weather.is_empty():

@@ -89,10 +89,10 @@ jobs:
       - name: Export debug APK
         run: |
           mkdir -p builds
-          godot --headless --export-debug "Android" builds/VALHAL-debug.apk
+          godot --headless --export-debug "Android" builds/OVERHAUL-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VALHAL-debug-apk
-          path: builds/VALHAL-debug.apk
+          name: OVERHAUL-debug-apk
+          path: builds/OVERHAUL-debug.apk
