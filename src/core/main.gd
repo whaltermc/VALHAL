@@ -38,6 +38,16 @@ func _ready() -> void:
 	_rig.target = player
 	_rig.play_intro_shot()
 
+	_spawn_npcs()
+
+	var interactions := InteractionManager.new()
+	interactions.name = "Interactions"
+	add_child(interactions)
+
+	var dialogue := DialogueUI.new()
+	dialogue.name = "Dialogue"
+	add_child(dialogue)
+
 	_hud = HudOverlay.new()
 	_hud.name = "Hud"
 	_hud.chunk_manager = _chunks
@@ -51,6 +61,31 @@ func _ready() -> void:
 
 	QualityManager.preset_changed.connect(_apply_quality)
 	QualityManager.set_preset(QualityManager.current)
+
+func _spawn_npcs() -> void:
+	var neda := Npc.new()
+	neda.name = "AlingNeda"
+	neda.setup("Aling Neda", "aling_neda", {
+		"skin": Color(0.88, 0.68, 0.55),
+		"hair": Color(0.62, 0.60, 0.58),
+		"top": Color(0.85, 0.55, 0.62),
+		"bottom": Color(0.45, 0.30, 0.38),
+		"hair_bun": true,
+	}, PI)
+	neda.position = Vector3(9.5, 4.0, 54.5)
+	add_child(neda)
+
+	var kiko := Npc.new()
+	kiko.name = "Kiko"
+	kiko.setup("Kiko", "kiko", {
+		"skin": Color(0.82, 0.62, 0.48),
+		"hair": Color(0.10, 0.09, 0.09),
+		"top": Color(0.18, 0.18, 0.20),
+		"bottom": Color(0.30, 0.33, 0.38),
+		"satchel": true,
+	}, 0.0)
+	kiko.position = Vector3(50.0, 4.0, 43.5)
+	add_child(kiko)
 
 func _add_safety_floor() -> void:
 	var body := StaticBody3D.new()

@@ -13,8 +13,8 @@ Work proceeds in testable milestones. Current milestone is listed first.
 | Milestone | Scope | Status |
 | --- | --- | --- |
 | 1 | Project setup, threaded greedy voxel mesher, one street block, FPS overlay | Complete (PR #1) |
-| 2 | Player, camera, touch controls | Complete (PR #4) |
-| 3 | Interaction, dialogue, choices | In progress |
+| 2 | Player, camera, touch controls | Complete (PR #3) |
+| 3 | Interaction, dialogue, choices | Complete (PR #4) |
 | 4 | Phone UI | Not started |
 | 5 | Lighting, weather, quality presets | Not started |
 | 6 | One minigame, save/load, 15-minute playable Chapter 1 | Not started |

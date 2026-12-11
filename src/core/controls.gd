@@ -4,6 +4,7 @@ extends Node
 ## input sources stay decoupled from gameplay.
 
 var move_vector := Vector2.ZERO
+var input_enabled := true
 
 var _jump_pending := false
 
@@ -18,12 +19,15 @@ func request_jump() -> void:
 	_jump_pending = true
 
 func consume_jump() -> bool:
-	if not _jump_pending:
+	if not input_enabled or not _jump_pending:
+		_jump_pending = false
 		return false
 	_jump_pending = false
 	return true
 
 func get_move_vector() -> Vector2:
+	if not input_enabled:
+		return Vector2.ZERO
 	if move_vector.length_squared() > 0.01:
 		return move_vector
 	return Input.get_vector("move_left", "move_right", "move_forward", "move_back")
