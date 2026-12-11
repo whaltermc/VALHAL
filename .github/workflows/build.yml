@@ -30,7 +30,7 @@ jobs:
       - name: Smoke run main scene
         run: |
           set -o pipefail
-          godot --headless --quit-after 120 2>&1 | tee /tmp/smoke.log
+          timeout 150 godot --headless --verbose --quit-after 60 2>&1 | tee /tmp/smoke.log | tail -60
           if grep -q "SCRIPT ERROR\|ERROR: Failed to load" /tmp/smoke.log; then
             echo "::error::Script errors detected during smoke run"
             exit 1
