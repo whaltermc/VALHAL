@@ -27,16 +27,14 @@ jobs:
       - name: Import resources
         run: godot --headless --import
 
-      - name: Parse all scripts
-        run: |
-          set -e
-          find src -name '*.gd' -print0 | while IFS= read -r -d '' script; do
-            echo "Parsing $script"
-            godot --headless --check-only --script "$script"
-          done
-
       - name: Smoke run main scene
-        run: godot --headless --quit-after 120
+        run: |
+          set -o pipefail
+          godot --headless --quit-after 120 2>&1 | tee /tmp/smoke.log
+          if grep -q "SCRIPT ERROR\|ERROR: Failed to load" /tmp/smoke.log; then
+            echo "::error::Script errors detected during smoke run"
+            exit 1
+          fi
 
   export-android:
     name: Export Android debug APK
