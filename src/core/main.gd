@@ -1,156 +1,212 @@
 extends Node3D
-## OVERHAUL entry scene: sunset environment, the voxel drift circuit, and the
-## game flow — Garage (customize the car) → countdown → time attack with lap
-## timing and drift scoring. Quality presets and saves work as before.
+## OVERHAUL — San Vicente exploration mode. Builds the whole town map of
+## San Vicente, Camarines Norte (4609) as a voxel world, and runs a cinematic
+## exploration game: walk out from the Daet road, discover ten landmark
+## plaques, chat with townsfolk, and watch the day turn to night over the
+## valley. Golden-hour lighting, wadeable river, ambient wildlife.
 
-const START_POS := Vector3(77.0, 4.2, 48.0)
-const START_HEADING := PI
+const SPAWN := Vector3(150.0, 4.5, 90.0)
+const LANDMARKS := [
+	{"id": "welcome", "title": "Welcome Arch — Daet Road",
+		"body": "Nine kilometers west of Daet, the provincial road narrows into town. The arch reads: 'Welcome to San Vicente — Ginhawa sa kagurangan.'",
+		"pos": Vector3(153.0, 4.0, 90.0)},
+	{"id": "church", "title": "St. Vincent Ferrer Parish",
+		"body": "The town's heart. Its patron's feast is kept every last Friday of April — the whole poblacion walks to church behind the band.",
+		"pos": Vector3(69.0, 4.0, 75.0)},
+	{"id": "plaza", "title": "Plaza ng Bayan",
+		"body": "Fountain, acacia shade, and the flagpole. During the Mananap Festival the sky here fills with kites, and the plaza fills with the whole town.",
+		"pos": Vector3(64.0, 4.0, 92.0)},
+	{"id": "munisipyo", "title": "Munisipyo",
+		"body": "The municipal hall of the smallest town in Camarines Norte by population — nine barangays, one big family.",
+		"pos": Vector3(79.0, 4.0, 85.0)},
+	{"id": "court", "title": "Covered Court",
+		"body": "Basketball by day, fiesta stage by night. Every town election, pageant and graduation of your childhood happened under this roof.",
+		"pos": Vector3(56.0, 4.0, 104.0)},
+	{"id": "market", "title": "Public Market",
+		"body": "Rice from Iraya Sur, river fish, coconut, vegetables and handicraft. Vendors call it the loudest calm place in town.",
+		"pos": Vector3(42.0, 4.0, 84.0)},
+	{"id": "falls", "title": "Mananap Falls",
+		"body": "A 20–25 foot curtain of ice-cold water tucked in the forest. A small raft ties near the falls; a ladder climbs the rocks. There is a jumping point — the kids know it.",
+		"pos": Vector3(20.0, 4.0, 52.0)},
+	{"id": "paddies", "title": "Rice Lands of Iraya Sur",
+		"body": "Golden-green grids stitched with bunds. When harvest comes, the valley smells like warm grain and the tricycles run double.",
+		"pos": Vector3(106.0, 4.0, 74.0)},
+	{"id": "bridge", "title": "Tulay ng Ilog",
+		"body": "The river that starts cold at Mananap Falls winds through the whole valley. From this wooden bridge you can watch it slide past the town.",
+		"pos": Vector3(64.0, 4.0, 97.0)},
+	{"id": "grove", "title": "Coconut Grove, Man-Ogob",
+		"body": "Palms in rows like clock hands. Copra days start at dawn; the smoke of drying coconut means somebody's whole week went well.",
+		"pos": Vector3(118.0, 4.0, 36.0)},
+]
 
 var _world_env: WorldEnvironment
 var _sun: DirectionalLight3D
+var _bounce: DirectionalLight3D
 var _chunks: ChunkManager
-var _car: VoxelCar
-var _cam: RacingCamera
-var _hud: RaceHud
-var _timer: LapTimer
-var _garage: GarageUI
-var _race_touch: TouchRaceControls
-var _state := "garage"
-var _countdown := 0.0
+var _rig: CinematicCamera
+var _weather: WeatherManager
+var _fx: AmbientFX
+var _landmarks: Array = []
 
 func _ready() -> void:
 	add_to_group("main_flow")
+	_register_actions()
 	_setup_light_and_sky()
-	TimeManager.running = false
-	TimeManager.set_time(18.2)
+	TimeManager.running = true
+	TimeManager.set_time(16.4)
 
 	_chunks = ChunkManager.new()
 	_chunks.name = "VoxelChunks"
 	add_child(_chunks)
 
-	var track := TrackBuilder.new(_chunks)
-	track.name = "Circuit"
-	add_child(track)
-	track.build()
+	var town := TownBuilder.new(_chunks)
+	town.name = "SanVicente"
+	add_child(town)
+	town.build()
 
-	_car = VoxelCar.new()
-	_car.name = "Car"
-	_car.config_node = CarConfig
-	add_child(_car)
+	_fx = AmbientFX.new()
+	_fx.name = "AmbientFX"
+	add_child(_fx)
 
-	_timer = LapTimer.new()
-	_timer.name = "LapTimer"
-	_timer.car = _car
-	add_child(_timer)
+	_weather = WeatherManager.new()
+	_weather.name = "Weather"
+	_weather.setup(_world_env.environment, _sun, _sky_mat, _chunks)
+	add_child(_weather)
 
-	_cam = RacingCamera.new()
-	_cam.name = "RaceCamera"
-	_cam.target = _car
-	add_child(_cam)
+	_spawn_player()
+	_spawn_landmarks()
+	_spawn_npcs()
 
-	_hud = RaceHud.new()
-	_hud.name = "RaceHud"
-	_hud.bind(_car, _timer)
-	add_child(_hud)
+	var interactions := InteractionManager.new()
+	interactions.name = "Interactions"
+	add_child(interactions)
 
-	_garage = GarageUI.new()
-	_garage.name = "Garage"
-	_garage.drive_pressed.connect(start_race)
-	add_child(_garage)
+	var dialogue := DialogueUI.new()
+	dialogue.name = "Dialogue"
+	add_child(dialogue)
 
-	_race_touch = TouchRaceControls.new()
-	_race_touch.name = "RaceTouch"
-	add_child(_race_touch)
+	var plaque := PlaqueUI.new()
+	plaque.name = "PlaqueUI"
+	add_child(plaque)
 
-	_timer.lap_completed.connect(_on_lap)
+	var hud := ExplorationHud.new()
+	hud.name = "ExplorationHud"
+	add_child(hud)
+
+	var stats := HudOverlay.new()
+	stats.name = "Stats"
+	add_child(stats)
+
+	var touch := TouchControls.new()
+	touch.name = "TouchControls"
+	add_child(touch)
 
 	_add_safety_floor()
-	enter_garage()
 
 	QualityManager.preset_changed.connect(_apply_quality)
+	QualityManager.preset_changed.connect(_fx.apply_quality)
 	QualityManager.set_preset(QualityManager.current)
 
 	if SaveManager.has_save():
 		SaveManager.apply_loaded()
-	_car.refresh_config()
+	EventBus.landmark_discovered.connect(_on_landmark_discovered)
 
-func enter_garage() -> void:
-	_state = "garage"
-	Controls.reset_race_input()
-	Controls.input_enabled = false
-	_timer.stop()
-	_car.reset_at(START_POS, START_HEADING)
-	_car.refresh_config()
-	_cam.garage_orbit = true
-	_garage.visible = true
-	_race_touch.visible = false
-	_hud.show_countdown("")
-	_hud.toast("")
+func _register_actions() -> void:
+	_ensure_action("toggle_overlay", [KEY_TAB])
+	_ensure_action("cycle_quality", [KEY_F])
 
-func start_race() -> void:
-	if _state != "garage":
+func _ensure_action(action: String, keys: Array) -> void:
+	if InputMap.has_action(action):
 		return
-	_state = "countdown"
-	_countdown = 3.999
-	_garage.visible = false
-	_cam.garage_orbit = false
-	_car.reset_at(START_POS, START_HEADING)
-	_cam.snap_behind()
-	_hud.show_countdown("3")
+	InputMap.add_action(action)
+	for k in keys:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = k
+		InputMap.action_add_event(action, ev)
 
-func _process(delta: float) -> void:
-	if _state == "countdown":
-		_countdown -= delta
-		if _countdown <= 0.0:
-			_state = "race"
-			Controls.input_enabled = true
-			_timer.start()
-			_race_touch.visible = DisplayServer.is_touchscreen_available()
-			_hud.show_countdown("GO!")
-			get_tree().create_timer(0.7).timeout.connect(
-				func() -> void:
-					if _state == "race":
-						_hud.show_countdown(""))
-		else:
-			_hud.show_countdown(str(int(ceil(_countdown))))
+func _on_landmark_discovered(id: String) -> void:
+	for spec in LANDMARKS:
+		if str(spec["id"]) == id:
+			_rig.focus_on(spec["pos"] + Vector3(0.0, 2.5, 0.0), 2.2)
+			return
 
-func _on_lap(time_sec: float, is_best: bool) -> void:
-	_hud.toast("LAP %s%s" % [_fmt(time_sec), "  —  NEW BEST!" if is_best else ""])
-	get_tree().create_timer(2.0).timeout.connect(
-		func() -> void:
-			if _state == "race":
-				_hud.toast(""))
+var _sky_mat: ProceduralSkyMaterial
 
-func _fmt(t: float) -> String:
-	return "%d:%04.1f" % [int(t) / 60, fmod(t, 60.0)]
+func _spawn_player() -> void:
+	_rig = CinematicCamera.new()
+	_rig.name = "CameraRig"
+	add_child(_rig)
+
+	var player := Player.new()
+	player.name = "Player"
+	player.position = SPAWN
+	player.rotation.y = PI * 0.5
+	add_child(player)
+	_rig.target = player
+	Controls.input_enabled = false
+	_rig.intro_finished.connect(func() -> void: Controls.input_enabled = true)
+	_rig.play_intro_shot()
+
+func _spawn_landmarks() -> void:
+	for spec in LANDMARKS:
+		var lm := Landmark.new()
+		lm.name = "LM_" + str(spec["id"])
+		lm.setup(str(spec["id"]), str(spec["title"]), str(spec["body"]))
+		lm.position = spec["pos"]
+		add_child(lm)
+		_landmarks.append(lm)
+
+func _spawn_npcs() -> void:
+	_npc("Mang Rogelio", "mang_rogelio", Vector3(110.0, 4.0, 78.0), PI * 0.5,
+		{"skin": Color(0.78, 0.58, 0.44), "hair": Color(0.32, 0.30, 0.28),
+			"top": Color(0.90, 0.86, 0.78), "bottom": Color(0.36, 0.44, 0.30)})
+	_npc("Aling Bebeng", "aling_bebeng", Vector3(48.0, 4.0, 76.5), PI,
+		{"skin": Color(0.82, 0.62, 0.50), "hair": Color(0.20, 0.14, 0.10),
+			"top": Color(0.85, 0.55, 0.62), "bottom": Color(0.90, 0.88, 0.80),
+			"hair_bun": true})
+	_npc("Kuya Jun", "kuya_jun", Vector3(26.0, 4.0, 56.0), PI * 0.75,
+		{"skin": Color(0.72, 0.52, 0.40), "hair": Color(0.10, 0.09, 0.09),
+			"top": Color(0.30, 0.52, 0.44), "bottom": Color(0.24, 0.26, 0.30)})
+
+func _npc(display_name: String, id: String, pos: Vector3, facing: float, palette: Dictionary) -> void:
+	var npc := Npc.new()
+	npc.name = display_name.replace(" ", "")
+	npc.setup(display_name, id, palette, facing)
+	npc.position = pos
+	add_child(npc)
 
 func _setup_light_and_sky() -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.23, 0.18, 0.36)
-	sky_mat.sky_horizon_color = Color(0.99, 0.60, 0.34)
-	sky_mat.sky_curve = 0.12
-	sky_mat.ground_bottom_color = Color(0.12, 0.10, 0.13)
-	sky_mat.ground_horizon_color = Color(0.95, 0.54, 0.30)
-	sky_mat.sun_angle_max = 25.0
-	sky_mat.sun_curve = 0.15
+	_sky_mat = ProceduralSkyMaterial.new()
+	_sky_mat.sky_top_color = Color(0.18, 0.32, 0.62)
+	_sky_mat.sky_horizon_color = Color(0.98, 0.68, 0.42)
+	_sky_mat.sky_curve = 0.14
+	_sky_mat.ground_bottom_color = Color(0.16, 0.18, 0.16)
+	_sky_mat.ground_horizon_color = Color(0.86, 0.62, 0.40)
+	_sky_mat.sun_angle_max = 30.0
+	_sky_mat.sun_curve = 0.12
 
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	sky.sky_material = _sky_mat
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_energy = 1.35
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_energy = 1.3
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 6.0
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.02
+	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.12
 	env.glow_enabled = true
-	env.glow_intensity = 0.6
-	env.glow_bloom = 0.05
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.04
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.93, 0.56, 0.36)
-	env.fog_density = 0.0035
-	env.fog_sky_affect = 0.2
+	env.fog_light_color = Color(0.90, 0.66, 0.48)
+	env.fog_density = 0.0032
+	env.fog_sky_affect = 0.25
 
 	_world_env = WorldEnvironment.new()
 	_world_env.name = "WorldEnvironment"
@@ -159,12 +215,20 @@ func _setup_light_and_sky() -> void:
 
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Sun"
-	_sun.rotation_degrees = Vector3(-14.0, 115.0, 0.0)
-	_sun.light_color = Color(1.0, 0.72, 0.50)
+	_sun.rotation_degrees = Vector3(-16.0, 108.0, 0.0)
+	_sun.light_color = Color(1.0, 0.74, 0.52)
 	_sun.light_energy = 1.25
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 60.0
+	_sun.directional_shadow_max_distance = 70.0
 	add_child(_sun)
+
+	_bounce = DirectionalLight3D.new()
+	_bounce.name = "SkyBounce"
+	_bounce.rotation_degrees = Vector3(-24.0, -80.0, 0.0)
+	_bounce.light_color = Color(0.55, 0.66, 0.90)
+	_bounce.light_energy = 0.28
+	_bounce.shadow_enabled = false
+	add_child(_bounce)
 
 func _apply_quality(_preset: String, settings: Dictionary) -> void:
 	var vp := get_viewport()

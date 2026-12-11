@@ -1,0 +1,24 @@
+{
+  "id": "mang_rogelio",
+  "start": "r1",
+  "nodes": {
+    "r1": {
+      "speaker": "Mang Rogelio",
+      "text": "Ah, marhay na aldaw! You're standing on Iraya Sur soil. See those paddies? Rice from here feeds half the poblacion.",
+      "choices": [
+        { "text": "\"The fields look golden from the road.\"", "next": "r2" },
+        { "text": "\"Hard work, farming.\"", "next": "r2", "set_flags": ["rogelio_respect"] }
+      ]
+    },
+    "r2": {
+      "speaker": "Mang Rogelio",
+      "text": "Rice, coconut, vegetables — San Vicente lives off this valley. And when the harvest is good, even the karabao looks proud.",
+      "next": "r3"
+    },
+    "r3": {
+      "speaker": "Mang Rogelio",
+      "text": "If you keep walking south you'll feel the mountain breathe. That's Labo country. Cool wind, ha? Best air in Camarines Norte.",
+      "end": true
+    }
+  }
+}

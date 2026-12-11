@@ -1,0 +1,29 @@
+{
+  "id": "kuya_jun",
+  "start": "j1",
+  "nodes": {
+    "j1": {
+      "speaker": "Kuya Jun",
+      "text": "You found the trail! That cold air you feel? That's Mananap Falls breathing. Twenty feet tall, maybe more.",
+      "choices": [
+        { "text": "\"How deep is the pool?\"", "next": "j2" },
+        { "text": "\"Can you climb to the top?\"", "next": "j3" }
+      ]
+    },
+    "j2": {
+      "speaker": "Kuya Jun",
+      "text": "Ice cold, kaya mo? There's a small raft tied near the falls that pulls you close, and the water is deep enough to jump. Kids do it all summer.",
+      "next": "j4"
+    },
+    "j3": {
+      "speaker": "Kuya Jun",
+      "text": "There's a ladder up the rocks! From the top you can see the whole valley — rice fields, the river, the town. Magayon talaga.",
+      "next": "j4"
+    },
+    "j4": {
+      "speaker": "Kuya Jun",
+      "text": "Follow the river downstream and you'll reach the poblacion. Or stay here a while — the forest sounds different up here. Parang ibang mundo.",
+      "end": true
+    }
+  }
+}

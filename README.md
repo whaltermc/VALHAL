@@ -1,53 +1,57 @@
 # OVERHAUL
 
-A 3D voxel drift-racing game for Android (and desktop), built in Godot 4.7
-with typed GDScript. FR Legends-inspired arcade drifting, deep visual car
-customization, and a mobile-first renderer — all assets procedural and
-original. Formerly the narrative prototype VALHAL; the voxel engine, quality
-presets and CI pipeline carried over, the game itself pivoted to racing.
+A cinematic voxel exploration game set in a lovingly rebuilt voxel **San
+Vicente, Camarines Norte (4609, Philippines)** — Godot 4.7, typed GDScript,
+mobile-first. Walk out of Daet road into an "imaginary real" Bicol town:
+golden-hour light, a wadeable river from Mananap Falls, rice lands, coconut
+groves, the plaza, the parish, and ten landmarks to discover.
 
 ## The game
 
-- **Drift physics**: heading-based arcade model — forward/lateral grip split,
-  handbrake kicks the tail out, speed-sensitive steering, cosmetic body slip
-  and roll, drift scoring (lateral speed × velocity).
-- **The circuit**: a voxel race track built by the chunked greedy mesher —
-  asphalt annulus with red/white kerbs, tire barriers, checkered start line
-  under a glowing gantry, floodlight pylons, golden-hour lighting.
-- **Garage customization**: paint (8 colors), rims (4 finishes), spoiler
-  toggle, camber presets (0° / −3° / −6°) — live 3D preview while you tweak;
-  everything persists in the save.
-- **Time attack**: 3-2-1-GO countdown, lap timing with best-lap tracking,
-  drift score counter, speed-reactive chase camera (pulls back and widens FOV
-  with speed, drops low while drifting).
-- **Touch-first controls**: steer paddles, GAS / BRAKE / DRIFT buttons; WASD +
-  arrows + Space/Shift on desktop.
+- **Explore San Vicente**: the whole town map — the poblacion (Kanluran &
+  Silangan) with the plaza, St. Vincent Ferrer Parish, munisipyo, covered
+  court and public market; the Daet–San Vicente road with its welcome arch;
+  barangay roads with waiting sheds and signposts for all nine barangays;
+  bahay kubo clusters; coconut groves; rice lands of Iraya Sur; the river;
+  and Mananap Falls in the western forest hills, with Mt. Labo ridges south.
+- **Cinematic presentation**: ACES filmic tonemapping + color grade, baked
+  vertex AO, fog with aerial perspective, glow, drifting clouds, circling
+  birds, dusk fireflies, falls mist, additive light shafts, letterboxed
+  camera beats — every landmark discovery swings the camera to frame it.
+- **Wadeable water**: river and falls pool are visual voxels without
+  collision — you walk *through* the water, knee-deep.
+- **Ten landmark plaques** with real-town stories (fiesta every last Friday
+  of April, the Mananap Festival kite tradition, copra days, harvest), each
+  persisted to the save via story flags.
+- **Townsfolk**: three original characters with branching Taglish dialogue —
+  Mang Rogelio (Iraya Sur farmer), Aling Bebeng (market vendor), Kuya Jun
+  (falls guide).
+- **Living world**: day/night cycle with sunset→night lighting keyframes,
+  rain weather with wet-street shader response, quality presets
+  (Low disables shadows/fog/glow/particles for Mali-class GPUs).
+
+## Controls
+
+Touch: virtual joystick (left), Jump button, tap to interact. Desktop: WASD /
+arrows to move, Space to jump, Tab toggles stats, F cycles quality presets.
 
 ## Running
 
-Open the project in Godot 4.7 and run `scenes/main.tscn`. Quality presets
-cycle with `F` (or were tuned: Low disables shadows/glow/fog, Medium/High
-raise resolution and effects).
-
-## Continuous integration
-
-Every push and PR runs `.github/workflows/build.yml`:
-1. **Validate** — headless `--import`, script parse, and a smoke test
-   (`tests/smoke.tscn`) that builds the world, meshes every chunk and runs the
-   main scene for 8 s.
-2. **Export Android debug APK** — uploads the `OVERHAUL-debug-apk` artifact.
+Open in Godot 4.7 and run `scenes/main.tscn`. CI builds an Android debug APK
+artifact (`OVERHAUL-debug-apk`) on every push and PR.
 
 ## Architecture
 
 ```
 src/
-  voxel/      chunked greedy mesher, baked AO, shared shader, track+world builders
-  cars/       VoxelCar (drift physics + procedural body), CarConfig, RacingCamera
-  track/      TrackBuilder (circuit), LapTimer (angular-progress lap logic)
-  ui/         RaceHud, GarageUI, TouchRaceControls (+ dormant narrative UI)
-  core/       main flow, Controls, SaveManager, QualityManager, EventBus
-data/, docs/, tests/
+  voxel/    chunked greedy mesher (wadeable-water collision), baked AO, shared shader
+  world/    TownBuilder (San Vicente 160×160), Landmark, WeatherManager, AmbientFX
+  player/   CharacterBody3D explorer with procedural figure
+  camera/   CinematicCamera (smooth follow, intro dolly, discovery focus shots)
+  dialogue/ JSON dialogue engine + UI (branching, story flags)
+  ui/       ExplorationHud, PlaqueUI (letterbox plaques), TouchControls, stats
+  core/     main flow, Controls, SaveManager, QualityManager, TimeManager, EventBus
+  cars/, track/, minigames/, story/   dormant racing/narrative pivots (kept in repo)
+data/dialogue/   townsfolk dialogue JSON
+docs/milestones/ build history incl. the racing pivot and this map rebuild
 ```
-
-Work history (narrative prototype milestones 1–6) is in `docs/milestones/`;
-the racing pivot is documented in `docs/milestones/overhaul_racing.md`.

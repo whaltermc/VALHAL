@@ -25,8 +25,11 @@ const TARMAC_LINE := 18
 const STOREFRONT := 19
 const CRATE := 20
 const WIRE := 21
+const WATER := 22
+const RICE := 23
+const STONE := 24
 
-const BLOCK_COUNT := 22
+const BLOCK_COUNT := 25
 
 # Indexed by block id. alpha = emissive strength (0 = fully lit by lights only).
 const DEFS := [
@@ -52,6 +55,9 @@ const DEFS := [
 	Color(0.13, 0.18, 0.24, 0.35),    # STOREFRONT
 	Color(0.75, 0.42, 0.16, 0.0),     # CRATE
 	Color(0.12, 0.13, 0.15, 0.0),     # WIRE
+	Color(0.22, 0.44, 0.62, 0.15),    # WATER
+	Color(0.66, 0.74, 0.30, 0.0),     # RICE
+	Color(0.54, 0.54, 0.55, 0.0),     # STONE
 ]
 
 static func color_of(id: int) -> Color:

@@ -1,0 +1,29 @@
+{
+  "id": "aling_bebeng",
+  "start": "b1",
+  "nodes": {
+    "b1": {
+      "speaker": "Aling Bebeng",
+      "text": "Duman ka, su Kolokoy! Fresh na fresh — sira kan aga pa sana. Buy some calamansi too, ha?",
+      "choices": [
+        { "text": "\"What's good today, Aling?\"", "next": "b2" },
+        { "text": "\"Is the town always this peaceful?\"", "next": "b3" }
+      ]
+    },
+    "b2": {
+      "speaker": "Aling Bebeng",
+      "text": "Bicol express ingredients, complete na ako! Sili, gata... Kaya lang siguraduhon mo na mahilig ka sa gulang na maalat — ha-ha!",
+      "next": "b4"
+    },
+    "b3": {
+      "speaker": "Aling Bebeng",
+      "text": "Peaceful? Except during the fiesta! Every last Friday of April, para kang bagyo ang dating ng mga tawo duman sa plaza. Kite festival, sabay sayaw!",
+      "next": "b4"
+    },
+    "b4": {
+      "speaker": "Aling Bebeng",
+      "text": "Go see the church before you leave, ha. San Vicente Ferrer protects this town — saka malinis na malinis an simbahan.",
+      "end": true
+    }
+  }
+}

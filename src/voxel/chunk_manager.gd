@@ -86,7 +86,9 @@ func _apply(coord: Vector3i, arrays: Array) -> void:
 		node.mesh = mesh
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		_vert_counts[coord] = verts.size()
-		_set_collision(coord, _trimesh_faces(arrays))
+		var faces: PackedVector3Array = arrays[4] if arrays.size() > 4 \
+			else _trimesh_faces(arrays)
+		_set_collision(coord, faces)
 	stats_chunks = _nodes.size()
 	var total := 0
 	for count in _vert_counts.values():

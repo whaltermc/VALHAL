@@ -9,3 +9,6 @@ signal phone_opened
 signal minigame_requested(id: String)
 signal minigame_completed(id: String)
 signal objective_changed(text: String)
+signal plaque_requested(title: String, body: String, flag: String)
+signal landmark_discovered(id: String)
+signal toast(text: String)

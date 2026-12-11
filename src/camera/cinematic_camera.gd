@@ -4,6 +4,7 @@ extends Node3D
 ## pull-in so buildings never block the view, and a short skippable intro dolly.
 
 signal intro_finished
+signal focus_done
 
 var target: Node3D
 var follow_offset := Vector3(0.0, 8.5, 13.5)
@@ -13,6 +14,8 @@ var zoom := 1.0
 var _cam: Camera3D
 var _following := false
 var _intro_running := false
+var _focus_target := Vector3.ZERO
+var _focusing := false
 
 func _ready() -> void:
 	_cam = Camera3D.new()
@@ -37,7 +40,26 @@ func _end_intro() -> void:
 	_following = true
 	intro_finished.emit()
 
+func focus_on(point: Vector3, seconds := 2.4) -> void:
+	if _focusing:
+		return
+	_following = false
+	_focusing = true
+	_focus_target = point
+	var vantage := point + Vector3(9.0, 6.5, 11.0)
+	var tw := create_tween()
+	tw.tween_property(self, "global_position", vantage, 1.3) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(seconds)
+	tw.tween_callback(func() -> void:
+		_focusing = false
+		_following = true
+		focus_done.emit())
+
 func _process(delta: float) -> void:
+	if _focusing:
+		_cam.look_at(_focus_target, Vector3.UP)
+		return
 	if not _following or target == null:
 		return
 	var desired := target.global_position + follow_offset * zoom

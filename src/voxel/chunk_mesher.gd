@@ -23,6 +23,7 @@ static func build_arrays(snapshot: Dictionary, coord: Vector3i) -> Array:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
+	var col_faces := PackedVector3Array()
 
 	for d in 3:
 		var u := (d + 1) % 3
@@ -78,7 +79,12 @@ static func build_arrays(snapshot: Dictionary, coord: Vector3i) -> Array:
 									break
 							if not stop:
 								h += 1
+						var v_before := verts.size()
+						var i_before := indices.size()
 						_emit(verts, normals, colors, indices, s, i, j, w, h, d, u, v, m)
+						if int(m[0]) != BlockRegistry.WATER:
+							for k in range(i_before, indices.size()):
+								col_faces.append(verts[indices[k]])
 						for hh in h:
 							for ww in w:
 								mask[n + hh * dims[u] + ww] = null
@@ -97,6 +103,7 @@ static func build_arrays(snapshot: Dictionary, coord: Vector3i) -> Array:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays.append(col_faces)
 	return arrays
 
 static func _mask_eq(a: Variant, b: Variant) -> bool:
