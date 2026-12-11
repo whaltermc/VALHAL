@@ -1,7 +1,7 @@
 extends Node
 ## Autoload: single-slot JSON save under user://. Serializes story flags, the
 ## game clock, weather and the player position; autosaves on a dirty timer and
-## after notable beats (flags, minigames). main.gd applies the save at startup.
+## after story beats. main.gd applies the save at startup.
 
 const SAVE_PATH := "user://save_slot1.json"
 const AUTOSAVE_INTERVAL := 30.0
@@ -13,7 +13,6 @@ var _timer := 0.0
 
 func _ready() -> void:
 	StoryFlags.flag_changed.connect(func(_flag: String) -> void: _dirty = true)
-	EventBus.minigame_completed.connect(func(_id: String) -> void: _dirty = true)
 
 func _process(delta: float) -> void:
 	if not autosave_enabled or not _dirty:
@@ -30,7 +29,6 @@ func save_game() -> bool:
 	var data := {
 		"version": VERSION,
 		"flags": StoryFlags.to_dict(),
-		"car": CarConfig.to_dict(),
 		"time": TimeManager.get_hours(),
 		"weather": _weather_id(),
 		"player": _player_pos(),
@@ -61,10 +59,6 @@ func apply_loaded() -> void:
 	var flags: Dictionary = data.get("flags", {})
 	if flags is Dictionary:
 		StoryFlags.from_dict(flags)
-	var car: Variant = data.get("car", {})
-	if car is Dictionary and not (car as Dictionary).is_empty():
-		CarConfig.from_dict(car)
-		CarConfig.notify_changed()
 	TimeManager.set_time(float(data.get("time", TimeManager.START_HOURS)))
 	var weather: Variant = data.get("weather", "")
 	if weather is String and not weather.is_empty():

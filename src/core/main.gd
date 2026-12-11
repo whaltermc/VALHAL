@@ -94,6 +94,10 @@ func _ready() -> void:
 	hud.name = "ExplorationHud"
 	add_child(hud)
 
+	var phone := PhoneUI.new()
+	phone.name = "Phone"
+	add_child(phone)
+
 	var stats := HudOverlay.new()
 	stats.name = "Stats"
 	add_child(stats)
@@ -115,6 +119,7 @@ func _ready() -> void:
 func _register_actions() -> void:
 	_ensure_action("toggle_overlay", [KEY_TAB])
 	_ensure_action("cycle_quality", [KEY_F])
+	_ensure_action("toggle_phone", [KEY_P])
 
 func _ensure_action(action: String, keys: Array) -> void:
 	if InputMap.has_action(action):
