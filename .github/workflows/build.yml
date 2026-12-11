@@ -87,7 +87,9 @@ jobs:
       # source template install hangs under --headless in CI. Switch back only
       # if Android manifest/plugin customization is needed.
       - name: Export debug APK
-        run: godot --headless --export-debug "Android" builds/VALHAL-debug.apk
+        run: |
+          mkdir -p builds
+          godot --headless --export-debug "Android" builds/VALHAL-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
