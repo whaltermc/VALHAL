@@ -14,9 +14,9 @@ func _ready() -> void:
 	_load_presets()
 	if presets.is_empty():
 		presets = {
-			"low": {"render_scale": 0.65, "msaa_3d": 0, "glow": false, "fog": false, "shadows": false},
-			"medium": {"render_scale": 0.85, "msaa_3d": 0, "glow": true, "fog": true, "shadows": true},
-			"high": {"render_scale": 1.0, "msaa_3d": 1, "glow": true, "fog": true, "shadows": true},
+			"low": {"render_scale": 0.65, "msaa_3d": 0, "glow": false, "fog": false, "shadows": false, "rain": false},
+			"medium": {"render_scale": 0.85, "msaa_3d": 0, "glow": true, "fog": true, "shadows": true, "rain": true},
+			"high": {"render_scale": 1.0, "msaa_3d": 1, "glow": true, "fog": true, "shadows": true, "rain": true},
 		}
 	if not presets.has(current):
 		current = ORDER[0]

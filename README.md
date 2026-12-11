@@ -16,7 +16,7 @@ Work proceeds in testable milestones. Current milestone is listed first.
 | 2 | Player, camera, touch controls | Complete (PR #3) |
 | 3 | Interaction, dialogue, choices | Complete (PR #4) |
 | 4 | Phone UI | Complete (PR #5) |
-| 5 | Lighting, weather, quality presets | In progress |
+| 5 | Lighting, weather, quality presets | Complete (PR #6) |
 | 6 | One minigame, save/load, 15-minute playable Chapter 1 | Not started |
 
 See `docs/milestones/` for per-milestone test instructions and known issues.
