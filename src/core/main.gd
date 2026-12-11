@@ -9,6 +9,9 @@ var _rig: CinematicCamera
 var _chunks: ChunkManager
 var _hud: HudOverlay
 var _weather: WeatherManager
+var _director: ChapterDirector
+var _neda: Npc
+var _kiko: Npc
 
 func _ready() -> void:
 	_register_actions()
@@ -37,6 +40,8 @@ func _ready() -> void:
 	player.position = Vector3(48.0, 6.0, 46.0)
 	add_child(player)
 	_rig.target = player
+	Controls.input_enabled = false
+	_rig.intro_finished.connect(func() -> void: Controls.input_enabled = true)
 	_rig.play_intro_shot()
 
 	_spawn_npcs()
@@ -69,6 +74,9 @@ func _ready() -> void:
 	var director := ChapterDirector.new()
 	director.name = "Chapter1"
 	add_child(director)
+	_director = director
+	director.register_target("neda", _neda)
+	director.register_target("kiko", _kiko)
 
 	var shed := Hotspot.new()
 	shed.name = "ShedHotspot"
@@ -76,6 +84,7 @@ func _ready() -> void:
 	shed.position = Vector3(80.0, 4.0, 53.5)
 	add_child(shed)
 	director.register_hotspot(shed, ["shed"])
+	director.register_target("shed", shed)
 
 	var flicker := OmniLight3D.new()
 	flicker.position = Vector3(80.0, 6.2, 53.5)
@@ -95,6 +104,7 @@ func _ready() -> void:
 	door.position = Vector3(83.0, 4.0, 40.5)
 	add_child(door)
 	director.register_hotspot(door, ["home"])
+	director.register_target("home", door)
 
 	director.load_chapter("res://data/story/chapter1.json")
 
@@ -118,6 +128,7 @@ func _spawn_npcs() -> void:
 	}, PI)
 	neda.position = Vector3(9.5, 4.0, 54.5)
 	add_child(neda)
+	_neda = neda
 
 	var kiko := Npc.new()
 	kiko.name = "Kiko"
@@ -130,6 +141,7 @@ func _spawn_npcs() -> void:
 	}, 0.0)
 	kiko.position = Vector3(50.0, 4.0, 43.5)
 	add_child(kiko)
+	_kiko = kiko
 
 func _add_safety_floor() -> void:
 	var body := StaticBody3D.new()
@@ -180,7 +192,7 @@ func _setup_light_and_sky() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_energy = 1.0
+	env.ambient_light_energy = 1.35
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
@@ -201,7 +213,7 @@ func _setup_light_and_sky() -> void:
 	_sun.light_color = Color(1.0, 0.72, 0.50)
 	_sun.light_energy = 1.3
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 120.0
+	_sun.directional_shadow_max_distance = 60.0
 	add_child(_sun)
 
 	_weather = WeatherManager.new()

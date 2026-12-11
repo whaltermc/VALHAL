@@ -14,7 +14,11 @@ var _chapter_title := ""
 var _hotspots: Dictionary = {}
 var _enabled: Array = []
 var _done_events: Dictionary = {}
+var _targets: Dictionary = {}
 var _label: Label
+var _beacon: Label3D
+var _beacon_base := Vector3.ZERO
+var _beacon_time := 0.0
 
 func _ready() -> void:
 	add_to_group("chapter_director")
@@ -42,6 +46,9 @@ func load_chapter(path: String) -> void:
 func register_hotspot(hotspot: Hotspot, step_ids: Array) -> void:
 	_hotspots[hotspot.hotspot_id] = {"node": hotspot, "steps": step_ids}
 
+func register_target(id: String, node: Node3D) -> void:
+	_targets[id] = node
+
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 15
@@ -57,6 +64,21 @@ func _build_hud() -> void:
 	_label.add_theme_constant_override("shadow_offset_x", 1)
 	_label.add_theme_constant_override("shadow_offset_y", 1)
 	layer.add_child(_label)
+
+	_beacon = Label3D.new()
+	_beacon.text = "▼"
+	_beacon.font_size = 64
+	_beacon.outline_size = 14
+	_beacon.modulate = Color(0.99, 0.78, 0.36)
+	_beacon.outline_modulate = Color(0.10, 0.06, 0.10)
+	_beacon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_beacon.visible = false
+	add_child(_beacon)
+
+func _process(delta: float) -> void:
+	if _beacon != null and _beacon.visible:
+		_beacon_time += delta
+		_beacon.position.y = _beacon_base.y + sin(_beacon_time * 3.0) * 0.18
 
 func _catch_up() -> void:
 	while _index < _steps.size() and _step_done(_steps[_index]):
@@ -123,6 +145,15 @@ func _apply_step() -> void:
 	var objective := str(step.get("objective", ""))
 	EventBus.objective_changed.emit(objective)
 	_label.text = ("◆ %s" % objective) if objective != "" else ""
+
+	var marker := str(step.get("marker", ""))
+	var target_node: Node3D = _targets.get(marker)
+	if marker != "" and target_node != null:
+		_beacon_base = target_node.global_position + Vector3(0.0, 3.2, 0.0)
+		_beacon.position = _beacon_base
+		_beacon.visible = true
+	else:
+		_beacon.visible = false
 
 func _finish_chapter() -> void:
 	_label.text = "End of %s — progress saved" % _chapter_title
