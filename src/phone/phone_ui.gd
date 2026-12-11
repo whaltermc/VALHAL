@@ -25,6 +25,10 @@ func _ready() -> void:
 func is_open() -> bool:
 	return _open
 
+func _process(_delta: float) -> void:
+	if _time_label != null:
+		_time_label.text = TimeManager.get_display()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(OPEN_KEY):
 		if _open or Controls.input_enabled:

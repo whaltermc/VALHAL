@@ -8,6 +8,7 @@ var _sun: DirectionalLight3D
 var _rig: CinematicCamera
 var _chunks: ChunkManager
 var _hud: HudOverlay
+var _weather: WeatherManager
 
 func _ready() -> void:
 	_register_actions()
@@ -103,6 +104,15 @@ func _register_actions() -> void:
 	_ensure_action("toggle_overlay", [KEY_TAB])
 	_ensure_action("cycle_quality", [KEY_F])
 	_ensure_action("toggle_phone", [KEY_P])
+	_ensure_action("cycle_weather", [KEY_G])
+
+const WEATHER_ORDER := ["clear", "cloudy", "rain"]
+var _weather_idx := 0
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("cycle_weather") and _weather != null:
+		_weather_idx = (_weather_idx + 1) % WEATHER_ORDER.size()
+		_weather.set_weather(WEATHER_ORDER[_weather_idx])
 
 func _ensure_action(action: String, keys: Array) -> void:
 	if InputMap.has_action(action):
@@ -131,7 +141,7 @@ func _setup_light_and_sky() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_energy = 1.0
+	env.ambient_light_energy = 1.35
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
@@ -152,8 +162,13 @@ func _setup_light_and_sky() -> void:
 	_sun.light_color = Color(1.0, 0.72, 0.50)
 	_sun.light_energy = 1.3
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 120.0
+	_sun.directional_shadow_max_distance = 60.0
 	add_child(_sun)
+
+	_weather = WeatherManager.new()
+	_weather.name = "Weather"
+	_weather.setup(env, _sun, sky_mat, _chunks)
+	add_child(_weather)
 
 func _apply_quality(_preset: String, settings: Dictionary) -> void:
 	var vp := get_viewport()
@@ -165,3 +180,5 @@ func _apply_quality(_preset: String, settings: Dictionary) -> void:
 		_world_env.environment.fog_enabled = bool(settings.get("fog", true))
 	if _sun != null:
 		_sun.shadow_enabled = bool(settings.get("shadows", true))
+	if _weather != null:
+		_weather.apply_quality(settings)

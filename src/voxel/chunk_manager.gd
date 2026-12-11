@@ -33,6 +33,10 @@ func _ready() -> void:
 func mark_dirty(coord: Vector3i) -> void:
 	_dirty[coord] = true
 
+func set_wetness(value: float) -> void:
+	if _material != null:
+		_material.set_shader_parameter("wetness", clampf(value, 0.0, 1.0))
+
 func remesh_all() -> void:
 	for coord in data.chunk_coords():
 		mark_dirty(coord)

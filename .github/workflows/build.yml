@@ -67,6 +67,10 @@ jobs:
       - name: Point editor settings at CI SDK paths
         run: |
           mkdir -p ~/.config/godot
+          keytool -genkeypair -v -keystore ~/.config/godot/android_debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
           cat > ~/.config/godot/editor_settings-4.tres <<EOF
           config_version=5
 
@@ -74,13 +78,18 @@ jobs:
 
           export/android/java_sdk_path = "$JAVA_HOME"
           export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$HOME/.config/godot/android_debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Install Android build template
-        run: godot --headless --install-android-build-template
-
+      # The prebuilt debug template from the tpz is used directly: the Gradle
+      # source template install hangs under --headless in CI. Switch back only
+      # if Android manifest/plugin customization is needed.
       - name: Export debug APK
-        run: godot --headless --export-debug "Android" builds/VALHAL-debug.apk
+        run: |
+          mkdir -p builds
+          godot --headless --export-debug "Android" builds/VALHAL-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
