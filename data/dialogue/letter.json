@@ -1,0 +1,22 @@
+{
+  "id": "letter",
+  "start": "l1",
+  "nodes": {
+    "l1": {
+      "speaker": "Mira",
+      "text": "Door's locked. Nanay's shift ends late. But under it — another envelope. Same handwriting as last week.",
+      "next": "l2"
+    },
+    "l2": {
+      "speaker": "Mira",
+      "text": "No stamp. No postmark. Just 'MIRA' — and the ink is smudged, like it crossed the rain to get here.",
+      "next": "l3",
+      "set_flags": ["chapter1_done"]
+    },
+    "l3": {
+      "speaker": "Mira",
+      "text": "I didn't open it. Not yet. Whoever is clicking at the shed... knows our name. Tomorrow, the station. Together with Kiko.",
+      "end": true
+    }
+  }
+}

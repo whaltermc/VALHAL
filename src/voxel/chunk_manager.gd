@@ -7,17 +7,23 @@ extends Node3D
 
 const MAX_INFLIGHT := 3
 
+## Per-task result holder. The worker writes `arrays` and touches nothing else;
+## the main thread reads it only after the task reports completed, so no shared
+## mutex or cross-thread member access is needed.
+class MeshJob:
+	var coord: Vector3i
+	var arrays: Array = []
+
 var data := VoxelData.new()
 var stats_chunks := 0
 var stats_vertices := 0
 
 var _material: ShaderMaterial
 var _nodes: Dictionary = {}
+var _bodies: Dictionary = {}
 var _vert_counts: Dictionary = {}
 var _dirty: Dictionary = {}
 var _jobs: Dictionary = {}
-var _results: Array = []
-var _mutex := Mutex.new()
 
 func _ready() -> void:
 	var shader: Shader = load("res://src/voxel/voxel_surface.gdshader")
@@ -26,6 +32,10 @@ func _ready() -> void:
 
 func mark_dirty(coord: Vector3i) -> void:
 	_dirty[coord] = true
+
+func set_wetness(value: float) -> void:
+	if _material != null:
+		_material.set_shader_parameter("wetness", clampf(value, 0.0, 1.0))
 
 func remesh_all() -> void:
 	for coord in data.chunk_coords():
@@ -40,30 +50,22 @@ func _dispatch() -> void:
 		var coord: Vector3i = _dirty.keys()[0]
 		_dirty.erase(coord)
 		var snapshot := data.snapshot()
+		var job := MeshJob.new()
+		job.coord = coord
 		var task_id := WorkerThreadPool.add_task(
-			_mesh_task.bind(coord, snapshot), false, "voxel greedy mesh")
-		_jobs[coord] = task_id
+			_mesh_task.bind(job, snapshot), false, "voxel greedy mesh")
+		_jobs[coord] = {"id": task_id, "job": job}
 
-func _mesh_task(coord: Vector3i, snapshot: Dictionary) -> void:
-	var arrays := ChunkMesher.build_arrays(snapshot, coord)
-	_mutex.lock()
-	_results.append({"coord": coord, "arrays": arrays})
-	_mutex.unlock()
+func _mesh_task(job: MeshJob, snapshot: Dictionary) -> void:
+	job.arrays = ChunkMesher.build_arrays(snapshot, job.coord)
 
 func _collect() -> void:
-	if _results.is_empty():
-		return
-	_mutex.lock()
-	var ready_items: Array = _results.duplicate()
-	_results.clear()
-	_mutex.unlock()
-	for item in ready_items:
-		var coord: Vector3i = item.coord
-		var task_id: int = _jobs.get(coord, -1)
-		if task_id != -1:
-			WorkerThreadPool.wait_for_task_completion(task_id)
+	for coord in _jobs.keys():
+		var entry: Dictionary = _jobs[coord]
+		if WorkerThreadPool.is_task_completed(entry.id):
+			WorkerThreadPool.wait_for_task_completion(entry.id)
 			_jobs.erase(coord)
-		_apply(coord, item.arrays)
+			_apply(coord, entry.job.arrays)
 
 func _apply(coord: Vector3i, arrays: Array) -> void:
 	var node: MeshInstance3D = _nodes.get(coord)
@@ -77,14 +79,42 @@ func _apply(coord: Vector3i, arrays: Array) -> void:
 	if arrays.is_empty():
 		node.mesh = null
 		_vert_counts[coord] = 0
+		_set_collision(coord, PackedVector3Array())
 	else:
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		node.mesh = mesh
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		_vert_counts[coord] = verts.size()
+		_set_collision(coord, _trimesh_faces(arrays))
 	stats_chunks = _nodes.size()
 	var total := 0
 	for count in _vert_counts.values():
 		total += int(count)
 	stats_vertices = total
+
+func _set_collision(coord: Vector3i, faces: PackedVector3Array) -> void:
+	var body: StaticBody3D = _bodies.get(coord)
+	if body == null:
+		body = StaticBody3D.new()
+		body.position = Vector3(coord.x * VoxelData.SX, 0, coord.z * VoxelData.SZ)
+		add_child(body)
+		_bodies[coord] = body
+	for child in body.get_children():
+		child.queue_free()
+	if faces.is_empty():
+		return
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+
+static func _trimesh_faces(arrays: Array) -> PackedVector3Array:
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var faces := PackedVector3Array()
+	faces.resize(idx.size())
+	for i in idx.size():
+		faces[i] = verts[idx[i]]
+	return faces

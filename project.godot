@@ -6,7 +6,7 @@ config_version=5
 
 [application]
 
-config/name="VALHAL"
+config/name="OVERHAUL"
 config/description="A voxel narrative adventure set in the fictional Filipino city of Ilaya. Original story, characters, art and audio."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
@@ -15,7 +15,12 @@ config/icon="res://icon.svg"
 [autoload]
 
 EventBus="*res://src/core/event_bus.gd"
+CarConfig="*res://src/cars/car_config.gd"
 QualityManager="*res://src/core/quality_manager.gd"
+StoryFlags="*res://src/core/story_flags.gd"
+Controls="*res://src/core/controls.gd"
+TimeManager="*res://src/core/time_manager.gd"
+SaveManager="*res://src/core/save_manager.gd"
 
 [display]
 

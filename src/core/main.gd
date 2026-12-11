@@ -1,58 +1,128 @@
 extends Node3D
-## Milestone 1 entry scene. Wires up sky/sun/environment, builds the voxel street
-## block, starts the threaded chunk mesher, sets up the cinematic camera and HUD,
-## and applies quality presets. Player, controls and gameplay arrive in Milestone 2.
+## OVERHAUL entry scene: sunset environment, the voxel drift circuit, and the
+## game flow — Garage (customize the car) → countdown → time attack with lap
+## timing and drift scoring. Quality presets and saves work as before.
+
+const START_POS := Vector3(77.0, 4.2, 48.0)
+const START_HEADING := PI
 
 var _world_env: WorldEnvironment
 var _sun: DirectionalLight3D
-var _rig: CinematicCamera
 var _chunks: ChunkManager
-var _hud: HudOverlay
+var _car: VoxelCar
+var _cam: RacingCamera
+var _hud: RaceHud
+var _timer: LapTimer
+var _garage: GarageUI
+var _race_touch: TouchRaceControls
+var _state := "garage"
+var _countdown := 0.0
 
 func _ready() -> void:
-	_register_actions()
+	add_to_group("main_flow")
 	_setup_light_and_sky()
+	TimeManager.running = false
+	TimeManager.set_time(18.2)
 
 	_chunks = ChunkManager.new()
 	_chunks.name = "VoxelChunks"
 	add_child(_chunks)
 
-	var builder := WorldBuilder.new(_chunks)
-	builder.name = "StreetBlock"
-	add_child(builder)
-	builder.build()
+	var track := TrackBuilder.new(_chunks)
+	track.name = "Circuit"
+	add_child(track)
+	track.build()
 
-	var focus := Marker3D.new()
-	focus.name = "CameraFocus"
-	focus.position = Vector3(48.0, 4.5, 47.0)
-	add_child(focus)
+	_car = VoxelCar.new()
+	_car.name = "Car"
+	_car.config_node = CarConfig
+	add_child(_car)
 
-	_rig = CinematicCamera.new()
-	_rig.name = "CameraRig"
-	_rig.target = focus
-	add_child(_rig)
-	_rig.play_intro_shot()
+	_timer = LapTimer.new()
+	_timer.name = "LapTimer"
+	_timer.car = _car
+	add_child(_timer)
 
-	_hud = HudOverlay.new()
-	_hud.name = "Hud"
-	_hud.chunk_manager = _chunks
+	_cam = RacingCamera.new()
+	_cam.name = "RaceCamera"
+	_cam.target = _car
+	add_child(_cam)
+
+	_hud = RaceHud.new()
+	_hud.name = "RaceHud"
+	_hud.bind(_car, _timer)
 	add_child(_hud)
+
+	_garage = GarageUI.new()
+	_garage.name = "Garage"
+	_garage.drive_pressed.connect(start_race)
+	add_child(_garage)
+
+	_race_touch = TouchRaceControls.new()
+	_race_touch.name = "RaceTouch"
+	add_child(_race_touch)
+
+	_timer.lap_completed.connect(_on_lap)
+
+	_add_safety_floor()
+	enter_garage()
 
 	QualityManager.preset_changed.connect(_apply_quality)
 	QualityManager.set_preset(QualityManager.current)
 
-func _register_actions() -> void:
-	_ensure_action("toggle_overlay", [KEY_TAB])
-	_ensure_action("cycle_quality", [KEY_F])
+	if SaveManager.has_save():
+		SaveManager.apply_loaded()
+	_car.refresh_config()
 
-func _ensure_action(action: String, keys: Array) -> void:
-	if InputMap.has_action(action):
+func enter_garage() -> void:
+	_state = "garage"
+	Controls.reset_race_input()
+	Controls.input_enabled = false
+	_timer.stop()
+	_car.reset_at(START_POS, START_HEADING)
+	_car.refresh_config()
+	_cam.garage_orbit = true
+	_garage.visible = true
+	_race_touch.visible = false
+	_hud.show_countdown("")
+	_hud.toast("")
+
+func start_race() -> void:
+	if _state != "garage":
 		return
-	InputMap.add_action(action)
-	for k in keys:
-		var ev := InputEventKey.new()
-		ev.physical_keycode = k
-		InputMap.action_add_event(action, ev)
+	_state = "countdown"
+	_countdown = 3.999
+	_garage.visible = false
+	_cam.garage_orbit = false
+	_car.reset_at(START_POS, START_HEADING)
+	_cam.snap_behind()
+	_hud.show_countdown("3")
+
+func _process(delta: float) -> void:
+	if _state == "countdown":
+		_countdown -= delta
+		if _countdown <= 0.0:
+			_state = "race"
+			Controls.input_enabled = true
+			_timer.start()
+			_race_touch.visible = DisplayServer.is_touchscreen_available()
+			_hud.show_countdown("GO!")
+			get_tree().create_timer(0.7).timeout.connect(
+				func() -> void:
+					if _state == "race":
+						_hud.show_countdown(""))
+		else:
+			_hud.show_countdown(str(int(ceil(_countdown))))
+
+func _on_lap(time_sec: float, is_best: bool) -> void:
+	_hud.toast("LAP %s%s" % [_fmt(time_sec), "  —  NEW BEST!" if is_best else ""])
+	get_tree().create_timer(2.0).timeout.connect(
+		func() -> void:
+			if _state == "race":
+				_hud.toast(""))
+
+func _fmt(t: float) -> String:
+	return "%d:%04.1f" % [int(t) / 60, fmod(t, 60.0)]
 
 func _setup_light_and_sky() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -72,14 +142,14 @@ func _setup_light_and_sky() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_energy = 1.0
+	env.ambient_light_energy = 1.35
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
 	env.glow_bloom = 0.05
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.93, 0.56, 0.36)
-	env.fog_density = 0.0045
+	env.fog_density = 0.0035
 	env.fog_sky_affect = 0.2
 
 	_world_env = WorldEnvironment.new()
@@ -89,11 +159,11 @@ func _setup_light_and_sky() -> void:
 
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Sun"
-	_sun.rotation_degrees = Vector3(-18.0, 130.0, 0.0)
+	_sun.rotation_degrees = Vector3(-14.0, 115.0, 0.0)
 	_sun.light_color = Color(1.0, 0.72, 0.50)
-	_sun.light_energy = 1.3
+	_sun.light_energy = 1.25
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 120.0
+	_sun.directional_shadow_max_distance = 60.0
 	add_child(_sun)
 
 func _apply_quality(_preset: String, settings: Dictionary) -> void:
@@ -106,3 +176,11 @@ func _apply_quality(_preset: String, settings: Dictionary) -> void:
 		_world_env.environment.fog_enabled = bool(settings.get("fog", true))
 	if _sun != null:
 		_sun.shadow_enabled = bool(settings.get("shadows", true))
+
+func _add_safety_floor() -> void:
+	var body := StaticBody3D.new()
+	body.name = "SafetyFloor"
+	var col := CollisionShape3D.new()
+	col.shape = WorldBoundaryShape3D.new()
+	body.add_child(col)
+	add_child(body)
