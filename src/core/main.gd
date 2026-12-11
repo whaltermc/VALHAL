@@ -1,0 +1,108 @@
+extends Node3D
+## Milestone 1 entry scene. Wires up sky/sun/environment, builds the voxel street
+## block, starts the threaded chunk mesher, sets up the cinematic camera and HUD,
+## and applies quality presets. Player, controls and gameplay arrive in Milestone 2.
+
+var _world_env: WorldEnvironment
+var _sun: DirectionalLight3D
+var _rig: CinematicCamera
+var _chunks: ChunkManager
+var _hud: HudOverlay
+
+func _ready() -> void:
+	_register_actions()
+	_setup_light_and_sky()
+
+	_chunks = ChunkManager.new()
+	_chunks.name = "VoxelChunks"
+	add_child(_chunks)
+
+	var builder := WorldBuilder.new(_chunks)
+	builder.name = "StreetBlock"
+	add_child(builder)
+	builder.build()
+
+	var focus := Marker3D.new()
+	focus.name = "CameraFocus"
+	focus.position = Vector3(48.0, 4.5, 47.0)
+	add_child(focus)
+
+	_rig = CinematicCamera.new()
+	_rig.name = "CameraRig"
+	_rig.target = focus
+	add_child(_rig)
+	_rig.play_intro_shot()
+
+	_hud = HudOverlay.new()
+	_hud.name = "Hud"
+	_hud.chunk_manager = _chunks
+	add_child(_hud)
+
+	QualityManager.preset_changed.connect(_apply_quality)
+	QualityManager.set_preset(QualityManager.current)
+
+func _register_actions() -> void:
+	_ensure_action("toggle_overlay", [KEY_TAB])
+	_ensure_action("cycle_quality", [KEY_F])
+
+func _ensure_action(action: String, keys: Array) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action)
+	for k in keys:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = k
+		InputMap.action_add_event(action, ev)
+
+func _setup_light_and_sky() -> void:
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.23, 0.18, 0.36)
+	sky_mat.sky_horizon_color = Color(0.99, 0.60, 0.34)
+	sky_mat.sky_curve = 0.12
+	sky_mat.ground_bottom_color = Color(0.12, 0.10, 0.13)
+	sky_mat.ground_horizon_color = Color(0.95, 0.54, 0.30)
+	sky_mat.sun_angle_max = 25.0
+	sky_mat.sun_curve = 0.15
+
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_energy = 1.0
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.6
+	env.glow_bloom = 0.05
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.93, 0.56, 0.36)
+	env.fog_density = 0.0045
+	env.fog_sky_affect = 0.2
+
+	_world_env = WorldEnvironment.new()
+	_world_env.name = "WorldEnvironment"
+	_world_env.environment = env
+	add_child(_world_env)
+
+	_sun = DirectionalLight3D.new()
+	_sun.name = "Sun"
+	_sun.rotation_degrees = Vector3(-18.0, 130.0, 0.0)
+	_sun.light_color = Color(1.0, 0.72, 0.50)
+	_sun.light_energy = 1.3
+	_sun.shadow_enabled = true
+	_sun.directional_shadow_max_distance = 120.0
+	add_child(_sun)
+
+func _apply_quality(_preset: String, settings: Dictionary) -> void:
+	var vp := get_viewport()
+	if vp != null:
+		vp.scaling_3d_scale = float(settings.get("render_scale", 1.0))
+		vp.msaa_3d = int(settings.get("msaa_3d", 0))
+	if _world_env != null and _world_env.environment != null:
+		_world_env.environment.glow_enabled = bool(settings.get("glow", true))
+		_world_env.environment.fog_enabled = bool(settings.get("fog", true))
+	if _sun != null:
+		_sun.shadow_enabled = bool(settings.get("shadows", true))
