@@ -27,7 +27,7 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _intro_running:
 		return
-	var skip := (event is InputEventScreenTouch and event.pressed) \
+	var skip: bool = (event is InputEventScreenTouch and event.pressed) \
 		or (event is InputEventMouseButton and event.pressed) \
 		or event.is_action_pressed("jump") or event.is_action_pressed("ui_accept")
 	if skip:

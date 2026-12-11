@@ -95,7 +95,7 @@ func _dismiss() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _open:
 		return
-	var advance := event.is_action_pressed("ui_accept") \
+	var advance: bool = event.is_action_pressed("ui_accept") \
 		or event.is_action_pressed("jump") \
 		or (event is InputEventScreenTouch and not event.pressed) \
 		or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed)

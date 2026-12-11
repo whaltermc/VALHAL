@@ -140,7 +140,7 @@ func _build_shafts() -> void:
 		shaft.position = spec["pos"]
 		shaft.rotation_degrees = spec["rot"]
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		shaft.transparency = GeometryInstance3D.TRANSPARENCY_ALPHA
+		shaft.transparency = 0.4
 		add_child(shaft)
 		_shafts.append(shaft)
 
