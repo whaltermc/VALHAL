@@ -57,6 +57,7 @@ func _ready() -> void:
 
 	_chunks = ChunkManager.new()
 	_chunks.name = "VoxelChunks"
+	_chunks.priority_center = Vector3i(int(SPAWN.x) / VoxelData.SX, 0, int(SPAWN.z) / VoxelData.SZ)
 	add_child(_chunks)
 
 	var town := TownBuilder.new(_chunks)

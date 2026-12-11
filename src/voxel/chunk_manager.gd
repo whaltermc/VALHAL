@@ -5,7 +5,7 @@ extends Node3D
 ## polls results and builds the ArrayMesh. One MeshInstance3D per chunk, one
 ## shared ShaderMaterial for all chunks.
 
-const MAX_INFLIGHT := 3
+const MAX_INFLIGHT := 4
 
 ## Per-task result holder. The worker writes `result` and touches nothing else;
 ## the main thread reads it only after the task reports completed, so no shared
@@ -18,6 +18,10 @@ var data := VoxelData.new()
 var stats_chunks := 0
 var stats_vertices := 0
 
+## Chunks nearest this world-space position mesh first, so the ground under
+## the player is walkable before the rest of the map finishes.
+var priority_center := Vector3i(-1, 0, -1)
+
 var _material: ShaderMaterial
 var _nodes: Dictionary = {}
 var _bodies: Dictionary = {}
@@ -26,6 +30,7 @@ var _dirty: Dictionary = {}
 var _jobs: Dictionary = {}
 
 func _ready() -> void:
+	add_to_group("chunk_manager")
 	var shader: Shader = load("res://src/voxel/voxel_surface.gdshader")
 	_material = ShaderMaterial.new()
 	_material.shader = shader
@@ -47,7 +52,7 @@ func _process(_delta: float) -> void:
 
 func _dispatch() -> void:
 	while _jobs.size() < MAX_INFLIGHT and not _dirty.is_empty():
-		var coord: Vector3i = _dirty.keys()[0]
+		var coord := _nearest_dirty()
 		_dirty.erase(coord)
 		var snapshot := data.snapshot()
 		var job := MeshJob.new()
@@ -55,6 +60,25 @@ func _dispatch() -> void:
 		var task_id := WorkerThreadPool.add_task(
 			_mesh_task.bind(job, snapshot), false, "voxel greedy mesh")
 		_jobs[coord] = {"id": task_id, "job": job}
+
+func _nearest_dirty() -> Vector3i:
+	var best: Vector3i = _dirty.keys()[0]
+	if priority_center.x >= 0:
+		var best_d := 1 << 30
+		for coord: Vector3i in _dirty.keys():
+			var d := absi(coord.x - priority_center.x) + absi(coord.z - priority_center.z)
+			if d < best_d:
+				best_d = d
+				best = coord
+	return best
+
+## True once the chunk containing this world position has been meshed and has
+## its collision body, i.e. the ground here is solid and walkable.
+func is_ready_at(world_pos: Vector3) -> bool:
+	var coord := Vector3i(
+		int(floor(world_pos.x / VoxelData.SX)), 0,
+		int(floor(world_pos.z / VoxelData.SZ)))
+	return _nodes.has(coord) and _bodies.has(coord)
 
 func _mesh_task(job: MeshJob, snapshot: Dictionary) -> void:
 	job.result = ChunkMesher.build_arrays(snapshot, job.coord)

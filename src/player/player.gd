@@ -20,6 +20,7 @@ const PALETTE := {
 
 var _figure: VoxelFigure
 var _walk_phase := 0.0
+var _chunks: ChunkManager
 
 func _ready() -> void:
 	add_to_group("player")
@@ -36,6 +37,11 @@ func _ready() -> void:
 	_figure.build(PALETTE)
 
 func _physics_process(delta: float) -> void:
+	if _chunks == null:
+		_chunks = get_tree().get_first_node_in_group("chunk_manager")
+	if _chunks == null or not _chunks.is_ready_at(global_position):
+		velocity = Vector3.ZERO
+		return
 	var input := Controls.get_move_vector()
 	var cam := get_viewport().get_camera_3d()
 	var dir := Vector3.ZERO

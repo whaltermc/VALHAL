@@ -32,7 +32,7 @@ func _put(x: int, y: int, z: int, id: int) -> void:
 	manager.data.set_block(Vector3i(x, y, z), id)
 
 func _column(x: int, z: int, top: int, ground: int, sub: int) -> void:
-	for y in range(1, top):
+	for y in range(0, top):
 		_put(x, y, z, sub)
 	_put(x, top, z, ground)
 
