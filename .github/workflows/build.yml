@@ -27,14 +27,15 @@ jobs:
       - name: Import resources
         run: godot --headless --import
 
-      - name: Smoke run main scene
+      - name: Smoke test (world build, meshing, main scene)
         run: |
           set -o pipefail
-          timeout 150 godot --headless --verbose --quit-after 60 2>&1 | tee /tmp/smoke.log | tail -60
-          if grep -q "SCRIPT ERROR\|ERROR: Failed to load" /tmp/smoke.log; then
-            echo "::error::Script errors detected during smoke run"
+          timeout 240 godot --headless --verbose --scene res://tests/smoke.tscn 2>&1 | tee /tmp/smoke.log | tail -60
+          if grep -q "SCRIPT ERROR\|ERROR: Failed to load\|SMOKE: FAIL" /tmp/smoke.log; then
+            echo "::error::Smoke test failed"
             exit 1
           fi
+          grep -q "SMOKE: PASS" /tmp/smoke.log || { echo "::error::Smoke test never passed"; exit 1; }
 
   export-android:
     name: Export Android debug APK
