@@ -1,0 +1,38 @@
+{
+  "id": "chapter1",
+  "title": "Chapter 1: Tutok",
+  "steps": [
+    {
+      "id": "neda",
+      "objective": "Aling Neda's sari-sari store — west sidewalk",
+      "complete": { "flag": "got_tupig" }
+    },
+    {
+      "id": "phone",
+      "objective": "Check your phone (P key or the Phone button)",
+      "complete": { "event": "phone_opened" }
+    },
+    {
+      "id": "kiko",
+      "objective": "Kiko is waiting near the crossing",
+      "complete": { "any_flags": ["kiko_trust", "kiko_worried"] }
+    },
+    {
+      "id": "shed",
+      "objective": "The old waiting shed — east end, past the blue apartments",
+      "complete": { "flag": "signal_decoded" },
+      "on_start": { "set_time": 20.0, "set_weather": "rain" }
+    },
+    {
+      "id": "home",
+      "objective": "Go home — the red-brick walk-up, north side",
+      "complete": { "flag": "chapter1_done" },
+      "on_start": { "set_time": 21.2, "set_weather": "cloudy" }
+    },
+    {
+      "id": "end",
+      "objective": "",
+      "complete": { "flag": "chapter1_done" }
+    }
+  ]
+}

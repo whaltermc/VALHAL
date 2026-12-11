@@ -16,6 +16,7 @@ func build() -> void:
 	_ground()
 	_north_buildings()
 	_south_buildings()
+	_waiting_shed()
 	_power_lines()
 	_props()
 	manager.remesh_all()
@@ -122,6 +123,13 @@ func _sari_sari(x0: int, x1: int, z_front: int, dir: int) -> void:
 	for z in range(z_front, z_back + 1):
 		for x in range(x0, x1 + 1):
 			_put(x, 8, z, BlockRegistry.ROOF)
+
+func _waiting_shed() -> void:
+	for x in [74, 86]:
+		for z in [52, 55]:
+			_fill(x, 4, z, x, 6, z, BlockRegistry.WOOD)
+	_fill(73, 7, 51, 87, 7, 55, BlockRegistry.ROOF)
+	_fill(77, 4, 54, 84, 4, 54, BlockRegistry.WOOD)
 
 func _power_lines() -> void:
 	for px in [8, 28, 48, 68, 88]:

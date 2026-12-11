@@ -39,6 +39,9 @@ var _weather_target := "clear"
 var _blend := 1.0
 var _wetness := 0.0
 
+func _ready() -> void:
+	add_to_group("weather")
+
 func setup(env: Environment, sun: DirectionalLight3D, sky_mat: ProceduralSkyMaterial,
 		chunks: ChunkManager) -> void:
 	_env = env

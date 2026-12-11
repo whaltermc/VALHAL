@@ -1,0 +1,7 @@
+{
+  "id": "signal",
+  "title": "THE SHED SIGNAL",
+  "intro": "The dead bulbs blink in patterns. Copy the clicks.",
+  "fail_line": "Static swallows it. Listen again.",
+  "rounds": [3, 4, 5]
+}

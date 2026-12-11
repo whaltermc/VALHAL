@@ -172,3 +172,4 @@ func _on_finished(_id: String) -> void:
 	_open = false
 	visible = false
 	Controls.input_enabled = true
+	EventBus.dialogue_finished.emit(_id)
