@@ -20,6 +20,7 @@ var stats_vertices := 0
 
 var _material: ShaderMaterial
 var _nodes: Dictionary = {}
+var _bodies: Dictionary = {}
 var _vert_counts: Dictionary = {}
 var _dirty: Dictionary = {}
 var _jobs: Dictionary = {}
@@ -74,14 +75,42 @@ func _apply(coord: Vector3i, arrays: Array) -> void:
 	if arrays.is_empty():
 		node.mesh = null
 		_vert_counts[coord] = 0
+		_set_collision(coord, PackedVector3Array())
 	else:
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		node.mesh = mesh
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		_vert_counts[coord] = verts.size()
+		_set_collision(coord, _trimesh_faces(arrays))
 	stats_chunks = _nodes.size()
 	var total := 0
 	for count in _vert_counts.values():
 		total += int(count)
 	stats_vertices = total
+
+func _set_collision(coord: Vector3i, faces: PackedVector3Array) -> void:
+	var body: StaticBody3D = _bodies.get(coord)
+	if body == null:
+		body = StaticBody3D.new()
+		body.position = Vector3(coord.x * VoxelData.SX, 0, coord.z * VoxelData.SZ)
+		add_child(body)
+		_bodies[coord] = body
+	for child in body.get_children():
+		child.queue_free()
+	if faces.is_empty():
+		return
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+
+static func _trimesh_faces(arrays: Array) -> PackedVector3Array:
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var faces := PackedVector3Array()
+	faces.resize(idx.size())
+	for i in idx.size():
+		faces[i] = verts[idx[i]]
+	return faces
