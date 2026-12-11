@@ -7,6 +7,13 @@ extends Node3D
 
 const MAX_INFLIGHT := 3
 
+## Per-task result holder. The worker writes `arrays` and touches nothing else;
+## the main thread reads it only after the task reports completed, so no shared
+## mutex or cross-thread member access is needed.
+class MeshJob:
+	var coord: Vector3i
+	var arrays: Array = []
+
 var data := VoxelData.new()
 var stats_chunks := 0
 var stats_vertices := 0
@@ -16,8 +23,6 @@ var _nodes: Dictionary = {}
 var _vert_counts: Dictionary = {}
 var _dirty: Dictionary = {}
 var _jobs: Dictionary = {}
-var _results: Array = []
-var _mutex := Mutex.new()
 
 func _ready() -> void:
 	var shader: Shader = load("res://src/voxel/voxel_surface.gdshader")
@@ -40,30 +45,22 @@ func _dispatch() -> void:
 		var coord: Vector3i = _dirty.keys()[0]
 		_dirty.erase(coord)
 		var snapshot := data.snapshot()
+		var job := MeshJob.new()
+		job.coord = coord
 		var task_id := WorkerThreadPool.add_task(
-			_mesh_task.bind(coord, snapshot), false, "voxel greedy mesh")
-		_jobs[coord] = task_id
+			_mesh_task.bind(job, snapshot), false, "voxel greedy mesh")
+		_jobs[coord] = {"id": task_id, "job": job}
 
-func _mesh_task(coord: Vector3i, snapshot: Dictionary) -> void:
-	var arrays := ChunkMesher.build_arrays(snapshot, coord)
-	_mutex.lock()
-	_results.append({"coord": coord, "arrays": arrays})
-	_mutex.unlock()
+func _mesh_task(job: MeshJob, snapshot: Dictionary) -> void:
+	job.arrays = ChunkMesher.build_arrays(snapshot, job.coord)
 
 func _collect() -> void:
-	if _results.is_empty():
-		return
-	_mutex.lock()
-	var ready_items: Array = _results.duplicate()
-	_results.clear()
-	_mutex.unlock()
-	for item in ready_items:
-		var coord: Vector3i = item.coord
-		var task_id: int = _jobs.get(coord, -1)
-		if task_id != -1:
-			WorkerThreadPool.wait_for_task_completion(task_id)
+	for coord in _jobs.keys():
+		var entry: Dictionary = _jobs[coord]
+		if WorkerThreadPool.is_task_completed(entry.id):
+			WorkerThreadPool.wait_for_task_completion(entry.id)
 			_jobs.erase(coord)
-		_apply(coord, item.arrays)
+			_apply(coord, entry.job.arrays)
 
 func _apply(coord: Vector3i, arrays: Array) -> void:
 	var node: MeshInstance3D = _nodes.get(coord)
