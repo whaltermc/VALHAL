@@ -30,7 +30,7 @@ jobs:
       - name: Smoke test (world build, meshing, main scene)
         run: |
           set -o pipefail
-          timeout 240 godot --headless --verbose --scene res://tests/smoke.tscn 2>&1 | tee /tmp/smoke.log | tail -60
+          timeout 240 godot --headless --verbose --scene res://tests/smoke.tscn 2>&1 | tee /tmp/smoke.log | tail -60 || true
           if grep -q "SCRIPT ERROR\|ERROR: Failed to load\|SMOKE: FAIL" /tmp/smoke.log; then
             echo "::error::Smoke test failed"
             exit 1

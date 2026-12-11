@@ -179,7 +179,7 @@ func _process(delta: float) -> void:
 	if _fireflies != null:
 		_fireflies.emitting = dusk > 17.6 or dusk < 5.5
 
-func apply_quality(settings: Dictionary) -> void:
+func apply_quality(_preset: String, settings: Dictionary) -> void:
 	var rain_ok := bool(settings.get("rain", true))
 	if _fireflies != null:
 		_fireflies.amount = 60 if rain_ok else 0
