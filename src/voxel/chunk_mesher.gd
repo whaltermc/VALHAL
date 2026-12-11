@@ -6,6 +6,8 @@ extends RefCounted
 ## Classic 0fps greedy algorithm extended with baked vertex AO: a mask cell
 ## stores block id, face direction and the 4 corner AO levels, and quads only
 ## merge when all of those match, so AO stays correct on merged faces.
+## Returns {"arrays": mesh arrays, "col": collision faces} — collision skips
+## WATER blocks so rivers and pools are wadeable.
 
 const AXIS := [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)]
 
@@ -95,7 +97,7 @@ static func build_arrays(snapshot: Dictionary, coord: Vector3i) -> Array:
 						n += 1
 
 	if verts.is_empty():
-		return []
+		return {}
 
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -103,8 +105,7 @@ static func build_arrays(snapshot: Dictionary, coord: Vector3i) -> Array:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
-	arrays.append(col_faces)
-	return arrays
+	return {"arrays": arrays, "col": col_faces}
 
 static func _mask_eq(a: Variant, b: Variant) -> bool:
 	if a == null or b == null:

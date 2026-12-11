@@ -67,7 +67,7 @@ func _collect() -> void:
 			_jobs.erase(coord)
 			_apply(coord, entry.job.arrays)
 
-func _apply(coord: Vector3i, arrays: Array) -> void:
+func _apply(coord: Vector3i, result: Dictionary) -> void:
 	var node: MeshInstance3D = _nodes.get(coord)
 	if node == null:
 		node = MeshInstance3D.new()
@@ -76,18 +76,18 @@ func _apply(coord: Vector3i, arrays: Array) -> void:
 		node.position = Vector3(coord.x * VoxelData.SX, 0, coord.z * VoxelData.SZ)
 		add_child(node)
 		_nodes[coord] = node
-	if arrays.is_empty():
+	if result.is_empty():
 		node.mesh = null
 		_vert_counts[coord] = 0
 		_set_collision(coord, PackedVector3Array())
 	else:
+		var arrays: Array = result["arrays"]
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		node.mesh = mesh
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		_vert_counts[coord] = verts.size()
-		var faces: PackedVector3Array = arrays[4] if arrays.size() > 4 \
-			else _trimesh_faces(arrays)
+		var faces: PackedVector3Array = result.get("col", _trimesh_faces(arrays))
 		_set_collision(coord, faces)
 	stats_chunks = _nodes.size()
 	var total := 0
