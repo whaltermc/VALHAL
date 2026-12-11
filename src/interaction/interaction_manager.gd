@@ -52,7 +52,7 @@ func _try_interact(pos: Vector2) -> void:
 	var to := from + cam.project_ray_normal(pos) * 40.0
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	query.collide_with_areas = true
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var hit: Dictionary = get_viewport().world_3d.direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return
 	var collider: Object = hit["collider"]
