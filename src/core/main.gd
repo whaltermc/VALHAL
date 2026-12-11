@@ -29,8 +29,13 @@ func _ready() -> void:
 
 	_rig = CinematicCamera.new()
 	_rig.name = "CameraRig"
-	_rig.target = focus
 	add_child(_rig)
+
+	var player := Player.new()
+	player.name = "Player"
+	player.position = Vector3(48.0, 6.0, 46.0)
+	add_child(player)
+	_rig.target = player
 	_rig.play_intro_shot()
 
 	_hud = HudOverlay.new()
@@ -38,8 +43,22 @@ func _ready() -> void:
 	_hud.chunk_manager = _chunks
 	add_child(_hud)
 
+	var touch := TouchControls.new()
+	touch.name = "TouchControls"
+	add_child(touch)
+
+	_add_safety_floor()
+
 	QualityManager.preset_changed.connect(_apply_quality)
 	QualityManager.set_preset(QualityManager.current)
+
+func _add_safety_floor() -> void:
+	var body := StaticBody3D.new()
+	body.name = "SafetyFloor"
+	var col := CollisionShape3D.new()
+	col.shape = WorldBoundaryShape3D.new()
+	body.add_child(col)
+	add_child(body)
 
 func _register_actions() -> void:
 	_ensure_action("toggle_overlay", [KEY_TAB])

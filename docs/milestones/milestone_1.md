@@ -1,6 +1,8 @@
 # Milestone 1 — Project setup, voxel mesher, street block, FPS overlay
 
-Status: complete, awaiting on-device testing.
+Status: complete. CI builds a signed debug APK on every push (see
+`.github/workflows/build.yml`); grab the `VALHAL-debug-apk` artifact from the
+Actions tab to sideload without a local export setup.
 
 ## What's in
 
@@ -41,6 +43,8 @@ Status: complete, awaiting on-device testing.
 README.md
 project.godot
 icon.svg
+export_presets.cfg
+.github/workflows/build.yml
 data/quality/presets.json
 scenes/main.tscn
 src/core/event_bus.gd          (autoload: EventBus)
@@ -59,6 +63,10 @@ docs/milestones/milestone_1.md
 ```
 
 ## How to test
+
+Fastest path — CI APK: open the Actions tab on GitHub, open the latest Build
+run, download the `VALHAL-debug-apk` artifact, and sideload it. No local
+export setup needed.
 
 Desktop:
 
