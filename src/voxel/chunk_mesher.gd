@@ -1,7 +1,7 @@
 class_name ChunkMesher
 extends RefCounted
 ## Greedy meshing for one chunk against a VoxelData snapshot (safe to call from
-## worker threads: reads the snapshot only, returns raw packed surface arrays).
+## worker threads: reads the snapshot only, returns mesh arrays + collision).
 ##
 ## Classic 0fps greedy algorithm extended with baked vertex AO: a mask cell
 ## stores block id, face direction and the 4 corner AO levels, and quads only
@@ -17,7 +17,7 @@ const SHADE := [0.80, 0.80, 1.0, 0.55, 0.92, 0.92]
 # AO level 0 (fully occluded corner) .. 3 (open corner).
 const AO_LEVELS := [0.42, 0.62, 0.82, 1.0]
 
-static func build_arrays(snapshot: Dictionary, coord: Vector3i) -> Array:
+static func build_arrays(snapshot: Dictionary, coord: Vector3i) -> Dictionary:
 	var origin := Vector3i(coord.x * VoxelData.SX, 0, coord.z * VoxelData.SZ)
 	var dims := [VoxelData.SX, VoxelData.SY, VoxelData.SZ]
 
