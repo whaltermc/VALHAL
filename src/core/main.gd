@@ -141,7 +141,7 @@ func _setup_light_and_sky() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_energy = 1.0
+	env.ambient_light_energy = 1.35
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
@@ -162,7 +162,7 @@ func _setup_light_and_sky() -> void:
 	_sun.light_color = Color(1.0, 0.72, 0.50)
 	_sun.light_energy = 1.3
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 120.0
+	_sun.directional_shadow_max_distance = 60.0
 	add_child(_sun)
 
 	_weather = WeatherManager.new()

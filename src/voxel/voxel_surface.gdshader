@@ -5,7 +5,7 @@ render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
 // baked per-vertex AO and per-face shade in RGB, and the emissive strength in A,
 // so one material serves the whole city (windows glow via EMISSION).
 // wetness darkens albedo and adds a sheen for the rain/wet-street look.
-uniform float emission_boost : hint_range(0.0, 4.0) = 1.8;
+uniform float emission_boost : hint_range(0.0, 4.0) = 2.3;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 
 varying vec4 v_col;

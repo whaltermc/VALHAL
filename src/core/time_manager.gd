@@ -6,7 +6,7 @@ extends Node
 signal time_changed(hours: float)
 
 const START_HOURS := 18.1
-const HOURS_PER_REAL_SECOND := 1.0 / 180.0
+const HOURS_PER_REAL_SECOND := 1.0 / 600.0
 
 var game_hours := START_HOURS
 var running := true
