@@ -3,3 +3,4 @@ extends Node
 
 signal fps_overlay_toggled(shown: bool)
 signal quality_preset_changed(preset: String)
+signal dialogue_requested(id: String)
