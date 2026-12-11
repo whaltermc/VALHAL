@@ -9,6 +9,9 @@ var _rig: CinematicCamera
 var _chunks: ChunkManager
 var _hud: HudOverlay
 var _weather: WeatherManager
+var _director: ChapterDirector
+var _neda: Npc
+var _kiko: Npc
 
 func _ready() -> void:
 	_register_actions()
@@ -37,6 +40,8 @@ func _ready() -> void:
 	player.position = Vector3(48.0, 6.0, 46.0)
 	add_child(player)
 	_rig.target = player
+	Controls.input_enabled = false
+	_rig.intro_finished.connect(func() -> void: Controls.input_enabled = true)
 	_rig.play_intro_shot()
 
 	_spawn_npcs()
@@ -62,10 +67,54 @@ func _ready() -> void:
 	phone.name = "Phone"
 	add_child(phone)
 
+	var host := MinigameHost.new()
+	host.name = "MinigameHost"
+	add_child(host)
+
+	var director := ChapterDirector.new()
+	director.name = "Chapter1"
+	add_child(director)
+	_director = director
+	director.register_target("neda", _neda)
+	director.register_target("kiko", _kiko)
+
+	var shed := Hotspot.new()
+	shed.name = "ShedHotspot"
+	shed.setup("shed", "Tap to listen", "", "signal")
+	shed.position = Vector3(80.0, 4.0, 53.5)
+	add_child(shed)
+	director.register_hotspot(shed, ["shed"])
+	director.register_target("shed", shed)
+
+	var flicker := OmniLight3D.new()
+	flicker.position = Vector3(80.0, 6.2, 53.5)
+	flicker.light_color = Color(0.95, 0.85, 0.55)
+	flicker.omni_range = 9.0
+	flicker.light_energy = 0.0
+	add_child(flicker)
+	var blink := flicker.create_tween().set_loops()
+	blink.tween_property(flicker, "light_energy", 2.2, 0.07)
+	blink.tween_interval(0.5)
+	blink.tween_property(flicker, "light_energy", 0.4, 0.05)
+	blink.tween_interval(0.9)
+
+	var door := Hotspot.new()
+	door.name = "HomeHotspot"
+	door.setup("home", "Tap to go home", "letter", "")
+	door.position = Vector3(83.0, 4.0, 40.5)
+	add_child(door)
+	director.register_hotspot(door, ["home"])
+	director.register_target("home", door)
+
+	director.load_chapter("res://data/story/chapter1.json")
+
 	_add_safety_floor()
 
 	QualityManager.preset_changed.connect(_apply_quality)
 	QualityManager.set_preset(QualityManager.current)
+
+	if SaveManager.has_save():
+		SaveManager.apply_loaded()
 
 func _spawn_npcs() -> void:
 	var neda := Npc.new()
@@ -79,6 +128,7 @@ func _spawn_npcs() -> void:
 	}, PI)
 	neda.position = Vector3(9.5, 4.0, 54.5)
 	add_child(neda)
+	_neda = neda
 
 	var kiko := Npc.new()
 	kiko.name = "Kiko"
@@ -91,6 +141,7 @@ func _spawn_npcs() -> void:
 	}, 0.0)
 	kiko.position = Vector3(50.0, 4.0, 43.5)
 	add_child(kiko)
+	_kiko = kiko
 
 func _add_safety_floor() -> void:
 	var body := StaticBody3D.new()
@@ -141,7 +192,7 @@ func _setup_light_and_sky() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_energy = 1.0
+	env.ambient_light_energy = 1.35
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
@@ -162,7 +213,7 @@ func _setup_light_and_sky() -> void:
 	_sun.light_color = Color(1.0, 0.72, 0.50)
 	_sun.light_energy = 1.3
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 120.0
+	_sun.directional_shadow_max_distance = 60.0
 	add_child(_sun)
 
 	_weather = WeatherManager.new()

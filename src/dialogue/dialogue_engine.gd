@@ -55,6 +55,8 @@ func _enter(key: String) -> void:
 		_finish()
 		return
 	_current = node
+	for flag in node.get("set_flags", []):
+		StoryFlags.set_flag(str(flag))
 	_choices = []
 	for choice in node.get("choices", []):
 		if choice.has("if_flag") and not StoryFlags.has_flag(str(choice["if_flag"])):

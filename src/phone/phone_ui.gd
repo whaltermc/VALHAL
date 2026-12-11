@@ -47,6 +47,7 @@ func _open_phone() -> void:
 	_open = true
 	visible = true
 	Controls.input_enabled = false
+	EventBus.phone_opened.emit()
 	_show_screen("home")
 	_dim.modulate.a = 0.0
 	_body.position.y = 760.0
