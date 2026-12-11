@@ -57,6 +57,10 @@ func _ready() -> void:
 	touch.name = "TouchControls"
 	add_child(touch)
 
+	var phone := PhoneUI.new()
+	phone.name = "Phone"
+	add_child(phone)
+
 	_add_safety_floor()
 
 	QualityManager.preset_changed.connect(_apply_quality)
@@ -98,6 +102,7 @@ func _add_safety_floor() -> void:
 func _register_actions() -> void:
 	_ensure_action("toggle_overlay", [KEY_TAB])
 	_ensure_action("cycle_quality", [KEY_F])
+	_ensure_action("toggle_phone", [KEY_P])
 
 func _ensure_action(action: String, keys: Array) -> void:
 	if InputMap.has_action(action):

@@ -26,3 +26,19 @@ func _ready() -> void:
 	jump.offset_bottom = -32.0
 	jump.pressed.connect(func() -> void: Controls.request_jump())
 	add_child(jump)
+
+	var phone := Button.new()
+	phone.name = "PhoneButton"
+	phone.text = "Phone"
+	phone.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	phone.offset_left = -120.0
+	phone.offset_right = -40.0
+	phone.offset_top = -80.0
+	phone.offset_bottom = -40.0
+	phone.pressed.connect(func() -> void:
+		if not Controls.input_enabled:
+			return
+		var ui := get_tree().get_first_node_in_group("phone_ui")
+		if ui != null:
+			ui.toggle())
+	add_child(phone)
