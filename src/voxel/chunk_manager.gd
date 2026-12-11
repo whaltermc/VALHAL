@@ -7,12 +7,12 @@ extends Node3D
 
 const MAX_INFLIGHT := 3
 
-## Per-task result holder. The worker writes `arrays` and touches nothing else;
+## Per-task result holder. The worker writes `result` and touches nothing else;
 ## the main thread reads it only after the task reports completed, so no shared
 ## mutex or cross-thread member access is needed.
 class MeshJob:
 	var coord: Vector3i
-	var arrays: Array = []
+	var result: Dictionary = {}
 
 var data := VoxelData.new()
 var stats_chunks := 0
@@ -57,7 +57,7 @@ func _dispatch() -> void:
 		_jobs[coord] = {"id": task_id, "job": job}
 
 func _mesh_task(job: MeshJob, snapshot: Dictionary) -> void:
-	job.arrays = ChunkMesher.build_arrays(snapshot, job.coord)
+	job.result = ChunkMesher.build_arrays(snapshot, job.coord)
 
 func _collect() -> void:
 	for coord in _jobs.keys():
@@ -65,7 +65,7 @@ func _collect() -> void:
 		if WorkerThreadPool.is_task_completed(entry.id):
 			WorkerThreadPool.wait_for_task_completion(entry.id)
 			_jobs.erase(coord)
-			_apply(coord, entry.job.arrays)
+			_apply(coord, entry.job.result)
 
 func _apply(coord: Vector3i, result: Dictionary) -> void:
 	var node: MeshInstance3D = _nodes.get(coord)
