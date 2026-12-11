@@ -1,0 +1,7 @@
+# Godot 4 generated/cache files
+.godot/
+/android/build/
+/build/
+export/
+*.apk
+*.aab
