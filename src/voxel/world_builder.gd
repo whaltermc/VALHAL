@@ -16,39 +16,40 @@ func build() -> void:
 	_ground()
 	_north_buildings()
 	_south_buildings()
+	_waiting_shed()
 	_power_lines()
 	_props()
 	manager.remesh_all()
 
-func _set(x: int, y: int, z: int, id: int) -> void:
+func _put(x: int, y: int, z: int, id: int) -> void:
 	manager.data.set_block(Vector3i(x, y, z), id)
 
 func _fill(x0: int, y0: int, z0: int, x1: int, y1: int, z1: int, id: int) -> void:
 	for y in range(y0, y1 + 1):
 		for z in range(z0, z1 + 1):
 			for x in range(x0, x1 + 1):
-				_set(x, y, z, id)
+				_put(x, y, z, id)
 
 func _ground() -> void:
 	_fill(0, 1, 0, 95, 1, 95, BlockRegistry.CONCRETE)
 	for z in range(44, 52):
 		for x in range(0, 96):
-			_set(x, 2, z, BlockRegistry.ASPHALT)
+			_put(x, 2, z, BlockRegistry.ASPHALT)
 	for x in range(0, 96):
 		if x % 4 < 2:
-			_set(x, 2, 47, BlockRegistry.TARMAC_LINE)
-			_set(x, 2, 48, BlockRegistry.TARMAC_LINE)
+			_put(x, 2, 47, BlockRegistry.TARMAC_LINE)
+			_put(x, 2, 48, BlockRegistry.TARMAC_LINE)
 	for z in range(44, 52):
 		for x in range(20, 28):
 			if x % 4 < 2:
-				_set(x, 2, z, BlockRegistry.TARMAC_LINE)
+				_put(x, 2, z, BlockRegistry.TARMAC_LINE)
 	for x in range(0, 96):
 		for z in range(40, 44):
-			_set(x, 2, z, BlockRegistry.CONCRETE)
-			_set(x, 3, z, BlockRegistry.SIDEWALK)
+			_put(x, 2, z, BlockRegistry.CONCRETE)
+			_put(x, 3, z, BlockRegistry.SIDEWALK)
 		for z in range(52, 56):
-			_set(x, 2, z, BlockRegistry.CONCRETE)
-			_set(x, 3, z, BlockRegistry.SIDEWALK)
+			_put(x, 2, z, BlockRegistry.CONCRETE)
+			_put(x, 3, z, BlockRegistry.SIDEWALK)
 
 func _building(x0: int, x1: int, z_front: int, depth: int, dir: int,
 		floors: int, wall: int, sign: int) -> void:
@@ -60,37 +61,37 @@ func _building(x0: int, x1: int, z_front: int, depth: int, dir: int,
 	for y in range(4, y_top):
 		for z in range(z0, z1 + 1):
 			for x in range(x0, x1 + 1):
-				_set(x, y, z, wall)
+				_put(x, y, z, wall)
 	var door0 := (x0 + x1) / 2
 	for y in range(4, 6):
 		for x in range(x0, x1 + 1):
 			if x == door0 or x == door0 + 1:
-				_set(x, y, z_front, BlockRegistry.WINDOW_DARK)
+				_put(x, y, z_front, BlockRegistry.WINDOW_DARK)
 			else:
-				_set(x, y, z_front, BlockRegistry.STOREFRONT)
+				_put(x, y, z_front, BlockRegistry.STOREFRONT)
 	for x in range(x0, x1 + 1):
-		_set(x, 6, z_front, sign)
+		_put(x, 6, z_front, sign)
 	var f := 8
 	while f < y_top - 1:
 		for y in range(f, mini(f + 2, y_top)):
 			for x in range(x0 + 1, x1):
 				if (x - x0) % 3 != 0:
 					var id := BlockRegistry.WINDOW if rng.randf() < 0.42 else BlockRegistry.WINDOW_DARK
-					_set(x, y, z_front, id)
+					_put(x, y, z_front, id)
 		f += 3
 	_fill(x0, y_top, z0, x1, y_top, z1, BlockRegistry.CONCRETE)
 	for x in range(x0, x1 + 1):
-		_set(x, y_top + 1, z0, BlockRegistry.CONCRETE)
-		_set(x, y_top + 1, z1, BlockRegistry.CONCRETE)
+		_put(x, y_top + 1, z0, BlockRegistry.CONCRETE)
+		_put(x, y_top + 1, z1, BlockRegistry.CONCRETE)
 	for z in range(z0, z1 + 1):
-		_set(x0, y_top + 1, z, BlockRegistry.CONCRETE)
-		_set(x1, y_top + 1, z, BlockRegistry.CONCRETE)
+		_put(x0, y_top + 1, z, BlockRegistry.CONCRETE)
+		_put(x1, y_top + 1, z, BlockRegistry.CONCRETE)
 	var tx := rng.randi_range(x0 + 1, maxi(x0 + 1, x1 - 3))
 	var tz := rng.randi_range(z0 + 1, maxi(z0 + 1, z1 - 3))
 	for y in range(y_top + 1, y_top + 3):
 		for z in range(tz, tz + 2):
 			for x in range(tx, tx + 2):
-				_set(x, y, z, BlockRegistry.WATER_TANK)
+				_put(x, y, z, BlockRegistry.WATER_TANK)
 
 func _north_buildings() -> void:
 	_building(2, 17, 39, 10, -1, 2, BlockRegistry.CONCRETE, BlockRegistry.SIGN_TEAL)
@@ -112,26 +113,33 @@ func _sari_sari(x0: int, x1: int, z_front: int, dir: int) -> void:
 	for y in range(4, 7):
 		for z in range(z_front, z_back + 1):
 			for x in range(x0, x1 + 1):
-				_set(x, y, z, BlockRegistry.PAINT_GREEN)
+				_put(x, y, z, BlockRegistry.PAINT_GREEN)
 	for y in range(4, 6):
 		for x in range(x0 + 1, x1):
-			_set(x, y, z_front, BlockRegistry.WINDOW)
+			_put(x, y, z_front, BlockRegistry.WINDOW)
 	for x in range(x0, x1 + 1):
-		_set(x, 7, z_front, BlockRegistry.SIGN_YELLOW)
-		_set(x, 7, z_front - dir, BlockRegistry.ROOF)
+		_put(x, 7, z_front, BlockRegistry.SIGN_YELLOW)
+		_put(x, 7, z_front - dir, BlockRegistry.ROOF)
 	for z in range(z_front, z_back + 1):
 		for x in range(x0, x1 + 1):
-			_set(x, 8, z, BlockRegistry.ROOF)
+			_put(x, 8, z, BlockRegistry.ROOF)
+
+func _waiting_shed() -> void:
+	for x in [74, 86]:
+		for z in [52, 55]:
+			_fill(x, 4, z, x, 6, z, BlockRegistry.WOOD)
+	_fill(73, 7, 51, 87, 7, 55, BlockRegistry.ROOF)
+	_fill(77, 4, 54, 84, 4, 54, BlockRegistry.WOOD)
 
 func _power_lines() -> void:
 	for px in [8, 28, 48, 68, 88]:
 		for y in range(3, 15):
-			_set(px, y, 42, BlockRegistry.WOOD)
-		_set(px - 1, 14, 42, BlockRegistry.WOOD)
-		_set(px + 1, 14, 42, BlockRegistry.WOOD)
+			_put(px, y, 42, BlockRegistry.WOOD)
+		_put(px - 1, 14, 42, BlockRegistry.WOOD)
+		_put(px + 1, 14, 42, BlockRegistry.WOOD)
 	for x in range(0, 96):
-		_set(x, 14, 42, BlockRegistry.WIRE)
-		_set(x, 13, 42, BlockRegistry.WIRE)
+		_put(x, 14, 42, BlockRegistry.WIRE)
+		_put(x, 13, 42, BlockRegistry.WIRE)
 
 func _props() -> void:
 	var props := PropBatches.new()

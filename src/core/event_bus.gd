@@ -3,3 +3,9 @@ extends Node
 
 signal fps_overlay_toggled(shown: bool)
 signal quality_preset_changed(preset: String)
+signal dialogue_requested(id: String)
+signal dialogue_finished(id: String)
+signal phone_opened
+signal plaque_requested(title: String, body: String, flag: String)
+signal landmark_discovered(id: String)
+signal toast(text: String)

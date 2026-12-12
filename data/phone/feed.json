@@ -1,0 +1,44 @@
+{
+  "posts": [
+    {
+      "author": "Kiko Ramones",
+      "handle": "@kikowaffles",
+      "time": "21:38",
+      "color": "#6f9cc6",
+      "text": "sa lahat ng nakakita ng ilaw sa station kagabi: Hindi Ako Lasing. may video ako pero blur. bes ko lang ang makakakita. #IlayaMysteries",
+      "likes": 23
+    },
+    {
+      "author": "Ilaya City Bulletin",
+      "handle": "@ilayabulletin",
+      "time": "19:15",
+      "color": "#8a6fc6",
+      "text": "ADVISORY: Pansamantalang isasara ang southbound platform ng Ilaya Central Station buong Sabado para sa 'electrical inspection'. Plano raw ni 1989 ito?",
+      "likes": 112
+    },
+    {
+      "author": "Nadia Villar",
+      "handle": "@nadiavillr",
+      "time": "18:52",
+      "color": "#c66f8f",
+      "text": "akong bahala sa group project, sabi ni ma'am. akong bahala din kapag nagbagong-buhay ako at naging matinong tao. charter change na 'to",
+      "likes": 87
+    },
+    {
+      "author": "Tasa & Taho Cafe",
+      "handle": "@tasataho",
+      "time": "17:30",
+      "color": "#c6a56f",
+      "text": "BUY 1 TAKE 1 sa salted caramel milktea, hanggang alas-dyes! Sabik na sabik na kami makita ang mga studyante ng San Isidro. Sa tapat lang ng school!",
+      "likes": 45
+    },
+    {
+      "author": "Migs Delgado",
+      "handle": "@migsguesswho",
+      "time": "16:58",
+      "color": "#6fc69a",
+      "text": "may nakasakay akong jeepney kanina na puro pusa. puro. pusa. hindi ko kinuhaan ng picture kasi sineserohan ako ng mama driver",
+      "likes": 203
+    }
+  ]
+}

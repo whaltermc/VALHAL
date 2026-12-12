@@ -1,0 +1,86 @@
+{
+  "threads": [
+    {
+      "id": "kiko",
+      "name": "Kiko",
+      "color": "#6f9cc6",
+      "steps": [
+        {
+          "incoming": [
+            { "from": "them", "text": "bes gising ka pa ba", "time": "9:41 PM" },
+            { "from": "them", "text": "importante to", "time": "9:41 PM" }
+          ],
+          "replies": [
+            { "text": "gising na gising. bakit", "set_flags": [] },
+            { "text": "anong importante dyan ha", "set_flags": [] }
+          ]
+        },
+        {
+          "incoming": [
+            { "from": "them", "text": "MAY ILAW SA STATION", "time": "9:42 PM" },
+            { "from": "them", "text": "yung dating waiting shed. yung sira na", "time": "9:42 PM" },
+            { "from": "them", "text": "kumikislap na parang may gig setup", "time": "9:43 PM" }
+          ],
+          "replies": [
+            { "text": "baka may nag-rent lang ng space", "set_flags": [] },
+            { "text": "impossible. wala na ngang kuryente doon eh", "set_flags": ["kiko_lights_told"] }
+          ]
+        },
+        {
+          "incoming": [
+            { "from": "them", "text": "diba sabi ni aling neda na wala nga", "time": "9:44 PM" },
+            { "from": "them", "text": "eh bakit may naririnig akong clicks parang morse", "time": "9:44 PM" },
+            { "from": "them", "text": "bukas alas-syete. tara?", "time": "9:45 PM" }
+          ],
+          "replies": [
+            { "text": "tara. isipin mo na yung excuse mo sa bahay", "set_flags": ["kiko_station_sure"] },
+            { "text": "sino kasama mo dun??", "set_flags": [] }
+          ]
+        },
+        {
+          "incoming": [
+            { "from": "them", "text": "mag-isa lang ako bes. scary na kung meron", "time": "9:47 PM" },
+            { "from": "them", "text": "joke. bukas. wag ka matulog sa excitement", "time": "9:47 PM" }
+          ],
+          "replies": [
+            { "text": "ikaw talaga. good night", "set_flags": [] }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nanay",
+      "name": "Nanay",
+      "color": "#c68f6f",
+      "steps": [
+        {
+          "incoming": [
+            { "from": "them", "text": "Mira, kumain ka na ba?", "time": "8:02 PM" },
+            { "from": "them", "text": "May iniwang pagkain sa lamesa.", "time": "8:02 PM" }
+          ],
+          "replies": [
+            { "text": "Kakain na po. Malapit na ako umuwi.", "set_flags": [] }
+          ]
+        },
+        {
+          "incoming": [
+            { "from": "them", "text": "May sulat pala na dumating para sayo. Nasa kwarto mo, sa mesa.", "time": "8:04 PM" },
+            { "from": "them", "text": "Walang stamp. Baka galing sa kamag-anak.", "time": "8:04 PM" }
+          ],
+          "replies": [
+            { "text": "Babasahin ko po pag-uwi ko. Salamat po.", "set_flags": ["nanay_letter_told"] },
+            { "text": "Sino po kaya nagpadala?", "set_flags": ["nanay_letter_told"] }
+          ]
+        },
+        {
+          "incoming": [
+            { "from": "them", "text": "Di ko alam. Umuwi ka nang hindi masyadong late ha.", "time": "8:07 PM" }
+          ],
+          "replies": [
+            { "text": "Opo. Ingat po kayo.", "set_flags": [] }
+          ]
+        }
+      ]
+    }
+  ]
+}

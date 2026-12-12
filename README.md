@@ -1,31 +1,57 @@
-# VALHAL
+# OVERHAUL
 
-A 2.5D narrative adventure set in a voxel version of **Ilaya City**, a fictional
-modern Filipino city, built for Android in **Godot 4.7**. Coming-of-age mystery
-in the spirit of Until Then — with 100% original story, characters, art and audio.
+A cinematic voxel exploration game set in a lovingly rebuilt voxel **San
+Vicente, Camarines Norte (4609, Philippines)** — Godot 4.7, typed GDScript,
+mobile-first. Walk out of Daet road into an "imaginary real" Bicol town:
+golden-hour light, a wadeable river from Mananap Falls, rice lands, coconut
+groves, the plaza, the parish, and ten landmarks to discover.
 
-## Development status
+## The game
 
-Work proceeds in testable milestones. Current milestone is listed first.
+- **Explore San Vicente**: the whole town map — the poblacion (Kanluran &
+  Silangan) with the plaza, St. Vincent Ferrer Parish, munisipyo, covered
+  court and public market; the Daet–San Vicente road with its welcome arch;
+  barangay roads with waiting sheds and signposts for all nine barangays;
+  bahay kubo clusters; coconut groves; rice lands of Iraya Sur; the river;
+  and Mananap Falls in the western forest hills, with Mt. Labo ridges south.
+- **Cinematic presentation**: ACES filmic tonemapping + color grade, baked
+  vertex AO, fog with aerial perspective, glow, drifting clouds, circling
+  birds, dusk fireflies, falls mist, additive light shafts, letterboxed
+  camera beats — every landmark discovery swings the camera to frame it.
+- **Wadeable water**: river and falls pool are visual voxels without
+  collision — you walk *through* the water, knee-deep.
+- **Ten landmark plaques** with real-town stories (fiesta every last Friday
+  of April, the Mananap Festival kite tradition, copra days, harvest), each
+  persisted to the save via story flags.
+- **Townsfolk**: three original characters with branching Taglish dialogue —
+  Mang Rogelio (Iraya Sur farmer), Aling Bebeng (market vendor), Kuya Jun
+  (falls guide).
+- **Living world**: day/night cycle with sunset→night lighting keyframes,
+  rain weather with wet-street shader response, quality presets
+  (Low disables shadows/fog/glow/particles for Mali-class GPUs).
 
-| Milestone | Scope | Status |
-| --- | --- | --- |
-| 1 | Project setup, threaded greedy voxel mesher, one street block, FPS overlay | In progress |
-| 2 | Player, camera, touch controls | Not started |
-| 3 | Interaction, dialogue, choices | Not started |
-| 4 | Phone UI | Not started |
-| 5 | Lighting, weather, quality presets | Not started |
-| 6 | One minigame, save/load, 15-minute playable Chapter 1 | Not started |
+## Controls
 
-See `docs/milestones/` for per-milestone test instructions and known issues.
-
-## Requirements
-
-- Godot 4.7 (Mobile renderer by default; Compatibility fallback supported)
-- For Android: install the Android Build Platform plugin and build template from
-  the editor's Export dialog when exporting an APK/AAB
+Touch: virtual joystick (left), Jump button, tap to interact. Desktop: WASD /
+arrows to move, Space to jump, Tab toggles stats, F cycles quality presets.
 
 ## Running
 
-1. Open the project folder with Godot 4.7.
-2. Open `scenes/main.tscn` and press F5 (Play).
+Open in Godot 4.7 and run `scenes/main.tscn`. CI builds an Android debug APK
+artifact (`OVERHAUL-debug-apk`) on every push and PR.
+
+## Architecture
+
+```
+src/
+  voxel/    chunked greedy mesher (wadeable-water collision), baked AO, shared shader
+  world/    TownBuilder (San Vicente 160×160), Landmark, WeatherManager, AmbientFX
+  player/   CharacterBody3D explorer with procedural figure
+  camera/   CinematicCamera (smooth follow, intro dolly, discovery focus shots)
+  dialogue/ JSON dialogue engine + UI (branching, story flags)
+  ui/       ExplorationHud, PlaqueUI (letterbox plaques), TouchControls, stats
+  core/     main flow, Controls, SaveManager, QualityManager, TimeManager, EventBus
+  cars/, track/, minigames/, story/   dormant racing/narrative pivots (kept in repo)
+data/dialogue/   townsfolk dialogue JSON
+docs/milestones/ build history incl. the racing pivot and this map rebuild
+```
