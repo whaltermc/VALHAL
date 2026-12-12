@@ -71,7 +71,7 @@ func _build_rain() -> void:
 	mat.initial_velocity_max = 24.0
 	mat.gravity = Vector3.ZERO
 	mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	mat.emission_box_extents = Vector3(28.0, 1.0, 28.0)
+	mat.emission_box_extents = Vector3(45.0, 1.0, 45.0)
 	_rain.process_material = mat
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(0.03, 0.55, 0.03)

@@ -1,106 +1,214 @@
 class_name TownBuilder
 extends Node3D
-## Builds San Vicente, Camarines Norte (4609) as a 160×160 voxel world:
-## the landlocked town between Daet and the Mt. Labo ridges — rolling forested
-## hills west with Mananap Falls and its plunge pool, a wadeable river winding
-## through the valley, rice lands east, coconut groves north, and the poblacion
-## (Kanluran/Silangan): plaza with fountain, St. Vincent Ferrer Parish,
-## munisipyo, covered court, public market, the Daet road with its welcome
-## arch, barangay roads with waiting sheds, bahay kubo clusters, and a fiesta
-## kite over the plaza. All 9 barangays are signed on the roads.
+## Builds San Vicente, Camarines Norte (4609) as a 1,536-block voxel map of
+## the whole municipality at 1:4 land scale — 1 block = 1 m visually, walking
+## distances between barangays compressed 4:1. The poblacion (Kanluran and
+## Silangan) sits at the crossroads with plaza, fountain, St. Vincent Ferrer
+## Parish, munisipyo, covered court and public market; barangay roads radiate
+## to Fabrica, Asdum, Cabanbanan, Calabagas, San Jose, Iraya Sur and Man-Ogob;
+## the Daet road enters from the west under the welcome arch; rice lands fill
+## the Iraya Sur plain, coconut groves Man-Ogob and Fabrica; the Mananap River
+## rises at the falls in the northwest hills and winds south past the town.
+## Buildings and roads are painted up front; rolling terrain generates per
+## chunk on demand — ChunkManager streams chunks around the camera, so the
+## full map never exists in memory or on screen at once.
 
-const SIZE := 160
+const SIZE := 1536
+const GEN_LIMIT := SIZE >> 4
+const CENTER := Vector2i(768, 768)
+## Poblacion content keeps its original local coordinates, shifted by ORIGIN.
+const ORIGIN := Vector3i(710, 0, 710)
+## Falls content keeps its original local coordinates, shifted by FALLS_ORIGIN.
+const FALLS_ORIGIN := Vector3i(228, 0, 398)
+
+const RICE_RECT := Rect2i(890, 690, 220, 150)
+const TOWN_RECT := Rect2i(730, 730, 170, 170)
+const BRIDGE_VALLEY := Rect2i(596, 748, 70, 40)
+
+## Real-ish bearings from the poblacion, compressed 4:1.
+const BARANGAYS := [
+	{"name": "Fabrica", "c": Vector2i(768, 468)},
+	{"name": "Asdum", "c": Vector2i(520, 560)},
+	{"name": "Cabanbanan", "c": Vector2i(500, 1000)},
+	{"name": "Calabagas", "c": Vector2i(760, 1090)},
+	{"name": "San Jose", "c": Vector2i(1030, 1030)},
+	{"name": "Iraya Sur", "c": Vector2i(1080, 760)},
+	{"name": "Man-Ogob", "c": Vector2i(1030, 500)},
+]
+
+const RIVER := [
+	Vector2(268, 452), Vector2(360, 540), Vector2(470, 620), Vector2(560, 680),
+	Vector2(618, 730), Vector2(632, 790), Vector2(680, 900), Vector2(740, 1050),
+	Vector2(790, 1250), Vector2(830, 1528),
+]
+const DAET_ROAD := [
+	Vector2(60, 768), Vector2(300, 768), Vector2(560, 768), Vector2(758, 768),
+]
+const BARANGAY_ROADS := [
+	[Vector2(768, 748), Vector2(768, 600), Vector2(770, 480)],
+	[Vector2(730, 745), Vector2(620, 650), Vector2(540, 585)],
+	[Vector2(705, 795), Vector2(600, 900), Vector2(520, 985)],
+	[Vector2(768, 830), Vector2(762, 950), Vector2(758, 1075)],
+	[Vector2(825, 820), Vector2(920, 920), Vector2(1015, 1015)],
+	[Vector2(862, 790), Vector2(950, 775), Vector2(1060, 765)],
+	[Vector2(825, 715), Vector2(930, 600), Vector2(1020, 520)],
+]
 
 var manager: ChunkManager
+var _off := Vector3i.ZERO
+var _road_cells: Dictionary = {}
+var _river_cells: Dictionary = {}
 
 func _init(mgr: ChunkManager) -> void:
 	manager = mgr
 
 func build() -> void:
-	_terrain()
+	_rasterize_polylines()
+	_off = ORIGIN
 	_poblacion()
 	_houses()
 	_kubos()
 	_palms_and_trees()
 	_sheds_and_signs()
-	manager.remesh_all()
+	_off = FALLS_ORIGIN
+	_falls_and_pool()
+	_off = Vector3i.ZERO
+	_welcome_arch()
+	_bridge()
+	_barangays()
+	manager.chunk_generator = _generate_chunk
+	manager.gen_limit = GEN_LIMIT
 	_festival_kite()
 
 func _put(x: int, y: int, z: int, id: int) -> void:
+	_put_abs(x + _off.x, y, z + _off.z, id)
+
+func _put_abs(x: int, y: int, z: int, id: int) -> void:
 	if x < 0 or z < 0 or x >= SIZE or z >= SIZE:
 		return
 	manager.data.set_block(Vector3i(x, y, z), id)
 
-func _column(x: int, z: int, top: int, ground: int, sub: int) -> void:
-	for y in range(0, top):
-		_put(x, y, z, sub)
-	_put(x, top, z, ground)
+## Writes only into air, so scattered trees never overwrite painted buildings.
+func _put_soft(x: int, y: int, z: int, id: int) -> void:
+	if x < 0 or z < 0 or x >= SIZE or z >= SIZE:
+		return
+	var p := Vector3i(x, y, z)
+	if manager.data.get_block(p) == BlockRegistry.AIR:
+		manager.data.set_block(p, id)
 
 func _hash(x: int, z: int, salt: int = 0) -> float:
 	var n := x * 374761393 + z * 668265263 + salt * 1274126177
 	n = (n ^ (n >> 13)) * 1274126177
 	return float(absi(n) % 1000) / 1000.0
 
-func _dist_to_poly(x: float, z: float, pts: Array) -> float:
-	var best := 9999.0
+func _rasterize_polylines() -> void:
+	for pts: Array in [DAET_ROAD]:
+		_stamp_polyline(pts, 3.4, BlockRegistry.ASPHALT)
+	for pts: Array in BARANGAY_ROADS:
+		_stamp_polyline(pts, 2.4, BlockRegistry.CONCRETE)
+	_stamp_river()
+
+func _stamp_polyline(pts: Array, radius: float, id: int) -> void:
 	for i in pts.size() - 1:
 		var a: Vector2 = pts[i]
 		var b: Vector2 = pts[i + 1]
-		var ab := b - a
-		var t := clampf((Vector2(x, z) - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
-		best = minf(best, Vector2(x, z).distance_to(a + ab * t))
-	return best
+		var steps := int(a.distance_to(b)) + 1
+		for s in steps + 1:
+			var p := a.lerp(b, float(s) / steps)
+			_stamp_disc(int(p.x), int(p.y), radius, _road_cells, id)
 
-const RIVER := [
-	Vector2(16, 53), Vector2(36, 57), Vector2(52, 63), Vector2(62, 73),
-	Vector2(64, 92), Vector2(70, 112), Vector2(80, 132), Vector2(86, 159),
-]
-const DAET_ROAD := [Vector2(159, 90), Vector2(96, 90)]
-const ROAD_NORTH := [Vector2(68, 78), Vector2(68, 58), Vector2(78, 40), Vector2(92, 22)]
-const ROAD_WEST := [Vector2(60, 87), Vector2(44, 75), Vector2(30, 63), Vector2(24, 57)]
-const ROAD_SOUTH := [Vector2(67, 95), Vector2(67, 106), Vector2(76, 124), Vector2(88, 146)]
+func _stamp_disc(cx: int, cz: int, radius: float, cells: Dictionary, id: int) -> void:
+	var r := int(ceil(radius))
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if float(dx * dx + dz * dz) <= radius * radius:
+				var x := cx + dx
+				var z := cz + dz
+				if x >= 0 and z >= 0 and x < SIZE and z < SIZE:
+					cells[x * 16384 + z] = id
 
-func _terrain() -> void:
-	for z in SIZE:
-		for x in SIZE:
-			var h := _terrain_h(x, z)
-			var top := BlockRegistry.FOLIAGE
-			var river_d := _dist_to_poly(x, z, RIVER)
-			if river_d < 1.6:
-				_column(x, z, 2, BlockRegistry.CONCRETE, BlockRegistry.CONCRETE)
-				_put(x, 2, z, BlockRegistry.CONCRETE)
-				_put(x, 3, z, BlockRegistry.WATER)
+func _stamp_river() -> void:
+	for i in RIVER.size() - 1:
+		var a: Vector2 = RIVER[i]
+		var b: Vector2 = RIVER[i + 1]
+		var steps := int(a.distance_to(b)) + 1
+		for s in steps + 1:
+			var p := a.lerp(b, float(s) / steps)
+			_stamp_disc(int(p.x), int(p.y), 2.2, _river_cells, BlockRegistry.WATER)
+
+## Per-chunk terrain, called by ChunkManager when the chunk enters view.
+func _generate_chunk(cx: int, cz: int) -> void:
+	_off = Vector3i.ZERO
+	var base_x := cx * 16
+	var base_z := cz * 16
+	for lz in 16:
+		for lx in 16:
+			var x := base_x + lx
+			var z := base_z + lz
+			if manager.data.get_block(Vector3i(x, 3, z)) != BlockRegistry.AIR:
 				continue
-			if _dist_to_poly(x, z, DAET_ROAD) < 2.6:
-				top = BlockRegistry.ASPHALT
-			elif _dist_to_poly(x, z, ROAD_NORTH) < 2.0 \
-					or _dist_to_poly(x, z, ROAD_WEST) < 2.0 \
-					or _dist_to_poly(x, z, ROAD_SOUTH) < 2.0:
-				top = BlockRegistry.CONCRETE
-			elif x >= 100 and x <= 150 and z >= 60 and z <= 110:
-				if (x % 12 < 1) or (z % 12 < 1):
-					top = BlockRegistry.SIDEWALK
-				else:
-					top = BlockRegistry.RICE
+			var key := x * 16384 + z
+			if _river_cells.has(key):
+				for y in 2:
+					_put_abs(x, y, z, BlockRegistry.CONCRETE)
+				_put_abs(x, 2, z, BlockRegistry.CONCRETE)
+				_put_abs(x, 3, z, BlockRegistry.WATER)
+				continue
+			var h := _terrain_h(x, z)
+			var top: int = _road_cells.get(key, BlockRegistry.FOLIAGE)
+			if _road_cells.has(key):
+				h = maxi(h, 3)
+			if RICE_RECT.has_point(Vector2i(x, z)):
+				top = BlockRegistry.SIDEWALK if (x % 12 < 1 or z % 12 < 1) \
+					else BlockRegistry.RICE
 				h = 3
-			_column(x, z, h, top, BlockRegistry.CONCRETE)
-	_falls_and_pool()
-	_bridge()
+			for y in h:
+				_put_abs(x, y, z, BlockRegistry.CONCRETE)
+			_put_abs(x, h, z, top)
+			_scatter(x, z, h)
 
 func _terrain_h(x: int, z: int) -> int:
-	if x >= 100 and x <= 150 and z >= 60 and z <= 110:
-		return 3
 	var h := 3
-	if x < 26 and (z < 44 or z > 62):
-		h += int((26 - x) * 0.30)
-	elif x < 22:
-		h += int((22 - x) * 0.25)
-	if z > 128:
-		h += int((z - 128) * 0.18)
-	if x > 118 and z < 26:
-		h += int((26 - z) * 0.12)
-	h += int(1.4 * (sin(x * 0.21) * sin(z * 0.17) + 1.0))
-	return clampi(h, 3, 14)
+	var wx := x - CENTER.x
+	var wz := z - CENTER.y
+	if wx < 0 and wz < 0:
+		h += maxi(0, int((-wx - 180) * 0.045) + int((-wz - 180) * 0.03))
+	if wz > 300:
+		h += int((wz - 300) * 0.03)
+	if wx > 250 and wz < -200:
+		h += int((wx - 250) * 0.03)
+	h += int(1.4 * (sin(x * 0.05) * sin(z * 0.043) + 1.0))
+	h = clampi(h, 3, 16)
+	if TOWN_RECT.has_point(Vector2i(x, z)) or BRIDGE_VALLEY.has_point(Vector2i(x, z)) \
+			or RICE_RECT.has_point(Vector2i(x, z)):
+		h = 3
+	for b: Dictionary in BARANGAYS:
+		var c: Vector2i = b["c"]
+		if absi(x - c.x) <= 18 and absi(z - c.y) <= 14:
+			h = 3
+			break
+	return h
+
+func _scatter(x: int, z: int, h: int) -> void:
+	var r := _hash(x, z, 31)
+	if r >= _scatter_density(x, z):
+		return
+	var base := h + 1
+	if _hash(x, z, 41) < 0.65:
+		_palm(x, z, base)
+	else:
+		_acacia(x, z, base)
+
+func _scatter_density(x: int, z: int) -> float:
+	if Rect2i(940, 420, 200, 190).has_point(Vector2i(x, z)):
+		return 0.14
+	if Rect2i(680, 370, 190, 190).has_point(Vector2i(x, z)):
+		return 0.12
+	if Rect2i(90, 300, 430, 420).has_point(Vector2i(x, z)):
+		return 0.10
+	if Vector2(x, z).distance_to(Vector2(CENTER)) < 220.0:
+		return 0.02
+	return 0.045
 
 func _falls_and_pool() -> void:
 	for z in range(46, 64):
@@ -127,14 +235,14 @@ func _falls_and_pool() -> void:
 			_put(raft_x + dx, 4, 53 + dz, BlockRegistry.WOOD)
 
 func _bridge() -> void:
-	for z in range(90, 96):
-		for x in range(62, 67):
-			_put(x, 4, z, BlockRegistry.WOOD)
-	for z in [90, 95]:
-		for x in range(62, 67):
-			_put(x, 5, z, BlockRegistry.WOOD)
+	for z in range(765, 772):
+		for x in range(618, 633):
+			_put_abs(x, 4, z, BlockRegistry.WOOD)
+	for z in [765, 771]:
+		for x in range(618, 633):
+			_put_abs(x, 5, z, BlockRegistry.WOOD)
 			if x % 2 == 0:
-				_put(x, 6, z, BlockRegistry.WOOD)
+				_put_abs(x, 6, z, BlockRegistry.WOOD)
 
 func _poblacion() -> void:
 	for z in range(78, 95):
@@ -168,6 +276,11 @@ func _poblacion() -> void:
 		_put(75, y, 92, BlockRegistry.METAL)
 	_put(75, 11, 92, BlockRegistry.PAINT_BLUE)
 	_put(75, 10, 92, BlockRegistry.SIGN_RED)
+
+func _column(x: int, z: int, top: int, ground: int, sub: int) -> void:
+	for y in range(0, top):
+		_put(x, y, z, sub)
+	_put(x, top, z, ground)
 
 func _church() -> void:
 	for z in range(64, 74):
@@ -277,26 +390,26 @@ func _kubo(x: int, z: int) -> void:
 		for dx in range(0, 2):
 			_put(x + dx, 8, z + dz, BlockRegistry.ROOF)
 
-func _palm(x: int, z: int) -> void:
+func _palm(x: int, z: int, base: int = 4) -> void:
 	var h := 4 + int(_hash(x, z, 3) * 3.0)
-	for y in range(4, 4 + h):
-		_put(x, y, z, BlockRegistry.WOOD)
-	var top := 4 + h
-	_put(x, top, z, BlockRegistry.FOLIAGE)
+	for y in range(base, base + h):
+		_put_soft(x, y, z, BlockRegistry.WOOD)
+	var top := base + h
+	_put_soft(x, top, z, BlockRegistry.FOLIAGE)
 	for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		_put(x + off.x, top, z + off.y, BlockRegistry.FOLIAGE)
-		_put(x + off.x * 2, top - 1, z + off.y * 2, BlockRegistry.FOLIAGE)
+		_put_soft(x + off.x, top, z + off.y, BlockRegistry.FOLIAGE)
+		_put_soft(x + off.x * 2, top - 1, z + off.y * 2, BlockRegistry.FOLIAGE)
 
-func _acacia(x: int, z: int) -> void:
-	for y in range(4, 9):
-		_put(x, y, z, BlockRegistry.WOOD)
-		_put(x + 1, y, z, BlockRegistry.WOOD)
+func _acacia(x: int, z: int, base: int = 4) -> void:
+	for y in range(base, base + 5):
+		_put_soft(x, y, z, BlockRegistry.WOOD)
+		_put_soft(x + 1, y, z, BlockRegistry.WOOD)
 	for dz in range(-3, 4):
 		for dx in range(-3, 4):
 			if dx * dx + dz * dz <= 10:
-				_put(x + dx, 9, z + dz, BlockRegistry.FOLIAGE)
+				_put_soft(x + dx, base + 5, z + dz, BlockRegistry.FOLIAGE)
 				if absi(dx) + absi(dz) < 3:
-					_put(x + dx, 10, z + dz, BlockRegistry.FOLIAGE)
+					_put_soft(x + dx, base + 6, z + dz, BlockRegistry.FOLIAGE)
 
 func _palms_and_trees() -> void:
 	for z in range(14, 52, 5):
@@ -362,30 +475,53 @@ func _sheds_and_signs() -> void:
 	_shed(79, 42)
 	_shed(48, 76)
 	_shed(90, 150)
-	_welcome_arch()
 
 func _welcome_arch() -> void:
-	for z in [86, 94]:
-		for x in range(152, 156):
+	for z in [762, 773]:
+		for x in range(751, 756):
 			for y in range(4, 9):
-				_put(x, y, z, BlockRegistry.CONCRETE)
-	for x in range(152, 156):
-		_put(x, 9, 87, BlockRegistry.SIGN_TEAL)
-		_put(x, 9, 93, BlockRegistry.SIGN_TEAL)
-	for z in range(87, 94):
-		_put(153, 9, z, BlockRegistry.SIGN_TEAL)
-		_put(154, 9, z, BlockRegistry.SIGN_TEAL)
-	_put(153, 10, 90, BlockRegistry.SIGN_YELLOW)
-	_put(154, 10, 90, BlockRegistry.SIGN_YELLOW)
+				_put_abs(x, y, z, BlockRegistry.CONCRETE)
+	for x in range(751, 756):
+		_put_abs(x, 9, 763, BlockRegistry.SIGN_TEAL)
+		_put_abs(x, 9, 772, BlockRegistry.SIGN_TEAL)
+	for z in range(763, 773):
+		_put_abs(752, 9, z, BlockRegistry.SIGN_TEAL)
+		_put_abs(753, 9, z, BlockRegistry.SIGN_TEAL)
+	_put_abs(752, 10, 768, BlockRegistry.SIGN_YELLOW)
+	_put_abs(753, 10, 768, BlockRegistry.SIGN_YELLOW)
+
+func _barangays() -> void:
+	var walls := [BlockRegistry.PAINT_GREEN, BlockRegistry.BRICK_RED,
+		BlockRegistry.PAINT_BLUE, BlockRegistry.CONCRETE]
+	for b: Dictionary in BARANGAYS:
+		var c: Vector2i = b["c"]
+		for z in range(c.y - 12, c.y + 12):
+			for x in range(c.x - 16, c.x + 16):
+				_put_abs(x, 0, z, BlockRegistry.CONCRETE)
+				_put_abs(x, 1, z, BlockRegistry.CONCRETE)
+				_put_abs(x, 2, z, BlockRegistry.CONCRETE)
+				_put_abs(x, 3, z, BlockRegistry.CONCRETE)
+		var i := 0
+		for dz in range(-9, 9, 6):
+			for dx in range(-14, 14, 9):
+				if absi(dx) < 4 and absi(dz) < 4:
+					continue
+				_house(c.x + dx, c.y + dz, walls[i % walls.size()])
+				i += 1
+		for g in range(3):
+			_kubo(c.x - 12 + g * 5, c.y + 13)
+		_shed(c.x + 8, c.y - 11)
+		_signpost(c.x - 6, c.y - 11)
 
 func _festival_kite() -> void:
 	var props := PropBatches.new()
 	props.name = "Kite"
 	add_child(props)
-	var diamond: Array[Transform3D] = [Transform3D(Basis.IDENTITY,
-		Vector3(72, 16.5, 84))]
+	var kite_pos := Vector3(ORIGIN.x + 72, 16.5, ORIGIN.z + 84)
+	var diamond: Array[Transform3D] = [Transform3D(Basis.IDENTITY, kite_pos)]
 	props.add_boxes(Vector3(0.15, 2.4, 2.4), Color(0.98, 0.80, 0.22), diamond)
 	var tail: Array[Transform3D] = []
 	for i in 4:
-		tail.append(Transform3D(Basis.IDENTITY, Vector3(72 + i * 0.15, 15.2 - i * 0.9, 84.6 + i * 0.3)))
+		tail.append(Transform3D(Basis.IDENTITY, kite_pos
+			+ Vector3(i * 0.15, -1.3 - i * 0.9, 0.6 + i * 0.3)))
 	props.add_boxes(Vector3(0.12, 0.12, 0.12), Color(0.95, 0.42, 0.30), tail)

@@ -5,38 +5,38 @@ extends Node3D
 ## plaques, chat with townsfolk, and watch the day turn to night over the
 ## valley. Golden-hour lighting, wadeable river, ambient wildlife.
 
-const SPAWN := Vector3(150.0, 4.5, 90.0)
+const SPAWN := Vector3(730.0, 4.5, 768.0)
 const LANDMARKS := [
 	{"id": "welcome", "title": "Welcome Arch — Daet Road",
 		"body": "Nine kilometers west of Daet, the provincial road narrows into town. The arch reads: 'Welcome to San Vicente — Ginhawa sa kagurangan.'",
-		"pos": Vector3(153.0, 4.0, 90.0)},
+		"pos": Vector3(753.0, 4.0, 768.0)},
 	{"id": "church", "title": "St. Vincent Ferrer Parish",
 		"body": "The town's heart. Its patron's feast is kept every last Friday of April — the whole poblacion walks to church behind the band.",
-		"pos": Vector3(69.0, 4.0, 75.0)},
+		"pos": Vector3(779.0, 4.0, 779.0)},
 	{"id": "plaza", "title": "Plaza ng Bayan",
 		"body": "Fountain, acacia shade, and the flagpole. During the Mananap Festival the sky here fills with kites, and the plaza fills with the whole town.",
-		"pos": Vector3(64.0, 4.0, 92.0)},
+		"pos": Vector3(778.0, 4.0, 796.0)},
 	{"id": "munisipyo", "title": "Munisipyo",
 		"body": "The municipal hall of the smallest town in Camarines Norte by population — nine barangays, one big family.",
-		"pos": Vector3(79.0, 4.0, 85.0)},
+		"pos": Vector3(796.0, 4.0, 795.0)},
 	{"id": "court", "title": "Covered Court",
 		"body": "Basketball by day, fiesta stage by night. Every town election, pageant and graduation of your childhood happened under this roof.",
-		"pos": Vector3(56.0, 4.0, 104.0)},
+		"pos": Vector3(775.0, 4.0, 814.0)},
 	{"id": "market", "title": "Public Market",
 		"body": "Rice from Iraya Sur, river fish, coconut, vegetables and handicraft. Vendors call it the loudest calm place in town.",
-		"pos": Vector3(42.0, 4.0, 84.0)},
+		"pos": Vector3(760.0, 4.0, 795.0)},
 	{"id": "falls", "title": "Mananap Falls",
 		"body": "A 20–25 foot curtain of ice-cold water tucked in the forest. A small raft ties near the falls; a ladder climbs the rocks. There is a jumping point — the kids know it.",
-		"pos": Vector3(20.0, 4.0, 52.0)},
+		"pos": Vector3(247.0, 4.0, 452.0)},
 	{"id": "paddies", "title": "Rice Lands of Iraya Sur",
 		"body": "Golden-green grids stitched with bunds. When harvest comes, the valley smells like warm grain and the tricycles run double.",
-		"pos": Vector3(106.0, 4.0, 74.0)},
+		"pos": Vector3(990.0, 4.0, 765.0)},
 	{"id": "bridge", "title": "Tulay ng Ilog",
 		"body": "The river that starts cold at Mananap Falls winds through the whole valley. From this wooden bridge you can watch it slide past the town.",
-		"pos": Vector3(64.0, 4.0, 97.0)},
+		"pos": Vector3(625.0, 4.0, 768.0)},
 	{"id": "grove", "title": "Coconut Grove, Man-Ogob",
 		"body": "Palms in rows like clock hands. Copra days start at dawn; the smoke of drying coconut means somebody's whole week went well.",
-		"pos": Vector3(118.0, 4.0, 36.0)},
+		"pos": Vector3(1030.0, 4.0, 500.0)},
 ]
 
 var _world_env: WorldEnvironment
@@ -57,7 +57,6 @@ func _ready() -> void:
 
 	_chunks = ChunkManager.new()
 	_chunks.name = "VoxelChunks"
-	_chunks.priority_center = Vector3i(int(SPAWN.x) / VoxelData.SX, 0, int(SPAWN.z) / VoxelData.SZ)
 	add_child(_chunks)
 
 	var town := TownBuilder.new(_chunks)
@@ -130,6 +129,15 @@ func _ensure_action(action: String, keys: Array) -> void:
 		ev.physical_keycode = k
 		InputMap.action_add_event(action, ev)
 
+func _process(_delta: float) -> void:
+	if _chunks == null:
+		return
+	var p := get_tree().get_first_node_in_group("player")
+	if p is Node3D:
+		_chunks.stream_around(Vector3i(
+			int((p as Node3D).position.x) >> 4, 0,
+			int((p as Node3D).position.z) >> 4))
+
 func _on_landmark_discovered(id: String) -> void:
 	for spec in LANDMARKS:
 		if str(spec["id"]) == id:
@@ -163,14 +171,14 @@ func _spawn_landmarks() -> void:
 		_landmarks.append(lm)
 
 func _spawn_npcs() -> void:
-	_npc("Mang Rogelio", "mang_rogelio", Vector3(110.0, 4.0, 78.0), PI * 0.5,
+	_npc("Mang Rogelio", "mang_rogelio", Vector3(905.0, 4.0, 770.0), PI * 0.5,
 		{"skin": Color(0.78, 0.58, 0.44), "hair": Color(0.32, 0.30, 0.28),
 			"top": Color(0.90, 0.86, 0.78), "bottom": Color(0.36, 0.44, 0.30)})
-	_npc("Aling Bebeng", "aling_bebeng", Vector3(48.0, 4.0, 76.5), PI,
+	_npc("Aling Bebeng", "aling_bebeng", Vector3(752.0, 4.0, 792.0), PI,
 		{"skin": Color(0.82, 0.62, 0.50), "hair": Color(0.20, 0.14, 0.10),
 			"top": Color(0.85, 0.55, 0.62), "bottom": Color(0.90, 0.88, 0.80),
 			"hair_bun": true})
-	_npc("Kuya Jun", "kuya_jun", Vector3(26.0, 4.0, 56.0), PI * 0.75,
+	_npc("Kuya Jun", "kuya_jun", Vector3(636.0, 4.0, 772.0), PI * 0.75,
 		{"skin": Color(0.72, 0.52, 0.40), "hair": Color(0.10, 0.09, 0.09),
 			"top": Color(0.30, 0.52, 0.44), "bottom": Color(0.24, 0.26, 0.30)})
 
@@ -178,8 +186,7 @@ func _npc(display_name: String, id: String, pos: Vector3, facing: float, palette
 	var npc := Npc.new()
 	npc.name = display_name.replace(" ", "")
 	npc.setup(display_name, id, palette, facing)
-	npc.position = pos
-	add_child(npc)
+	npc.position = pos	add_child(npc)
 
 func _setup_light_and_sky() -> void:
 	_sky_mat = ProceduralSkyMaterial.new()

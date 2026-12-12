@@ -5,7 +5,9 @@ extends Node3D
 ## polls results and builds the ArrayMesh. One MeshInstance3D per chunk, one
 ## shared ShaderMaterial for all chunks.
 
-const MAX_INFLIGHT := 4
+const MAX_INFLIGHT := 6
+const VIEW_RADIUS := 9
+const UNLOAD_RADIUS := VIEW_RADIUS + 2
 
 ## Per-task result holder. The worker writes `result` and touches nothing else;
 ## the main thread reads it only after the task reports completed, so no shared
@@ -21,6 +23,15 @@ var stats_vertices := 0
 ## Chunks nearest this world-space position mesh first, so the ground under
 ## the player is walkable before the rest of the map finishes.
 var priority_center := Vector3i(-1, 0, -1)
+## Set by the world builder: generates terrain data for a chunk on demand
+## (called as generator(cx, cz)) before the chunk is meshed.
+var chunk_generator := Callable()
+## Upper bound on chunk coordinates (chunks per side of the world).
+var gen_limit := 96
+
+var _stream_center := Vector3i(-9999, 0, -9999)
+var _generated: Dictionary = {}
+var _meshed: Dictionary = {}
 
 var _material: ShaderMaterial
 var _nodes: Dictionary = {}
@@ -50,10 +61,45 @@ func _process(_delta: float) -> void:
 	_dispatch()
 	_collect()
 
+## Points streaming at the chunk containing this world-space chunk coordinate.
+## Only chunks within VIEW_RADIUS generate terrain data and get meshes; meshes
+## beyond UNLOAD_RADIUS are freed (their voxel data is kept).
+func stream_around(center_chunk: Vector3i) -> void:
+	var c := Vector3i(center_chunk.x, 0, center_chunk.z)
+	if c == _stream_center:
+		return
+	_stream_center = c
+	priority_center = c
+	for dz in range(-VIEW_RADIUS, VIEW_RADIUS + 1):
+		for dx in range(-VIEW_RADIUS, VIEW_RADIUS + 1):
+			var coord := Vector3i(c.x + dx, 0, c.z + dz)
+			if coord.x < 0 or coord.z < 0 or coord.x >= gen_limit or coord.z >= gen_limit:
+				continue
+			if not _meshed.has(coord):
+				mark_dirty(coord)
+	_unload_far(c)
+
+func _unload_far(center: Vector3i) -> void:
+	for coord: Vector3i in _nodes.keys():
+		if maxi(absi(coord.x - center.x), absi(coord.z - center.z)) > UNLOAD_RADIUS:
+			(_nodes[coord] as Node).queue_free()
+			_nodes.erase(coord)
+			_vert_counts.erase(coord)
+			_meshed.erase(coord)
+			if _bodies.has(coord):
+				(_bodies[coord] as Node).queue_free()
+				_bodies.erase(coord)
+	for coord: Vector3i in _dirty.keys():
+		if maxi(absi(coord.x - center.x), absi(coord.z - center.z)) > UNLOAD_RADIUS:
+			_dirty.erase(coord)
+
 func _dispatch() -> void:
 	while _jobs.size() < MAX_INFLIGHT and not _dirty.is_empty():
 		var coord := _nearest_dirty()
 		_dirty.erase(coord)
+		if chunk_generator.is_valid() and not _generated.has(coord):
+			chunk_generator.call(coord.x, coord.z)
+			_generated[coord] = true
 		var snapshot := data.snapshot()
 		var job := MeshJob.new()
 		job.coord = coord
@@ -107,6 +153,10 @@ func _collect() -> void:
 			_apply(coord, entry.job.result)
 
 func _apply(coord: Vector3i, result: Dictionary) -> void:
+	if _stream_center.x > -9000 and maxi(absi(coord.x - _stream_center.x),
+			absi(coord.z - _stream_center.z)) > UNLOAD_RADIUS:
+		return
+	_meshed[coord] = true
 	var node: MeshInstance3D = _nodes.get(coord)
 	if node == null:
 		node = MeshInstance3D.new()

@@ -5,7 +5,8 @@ extends Node3D
 ## the animated waterfall plane. Everything here is unshaded/emissive and
 ## cheap; particle systems are gated by the quality preset.
 
-const FALLS := Vector3(14.5, 4.0, 53.5)
+const FALLS := Vector3(242.5, 4.0, 451.5)
+const MAP_CENTER := Vector3(768.0, 0.0, 768.0)
 
 var _clouds: Array = []
 var _birds: Array = []
@@ -37,7 +38,8 @@ func _build_clouds() -> void:
 		mesh.size = Vector3(w, 4.0 + _rand(i, 2) * 3.0, 14.0)
 		mi.mesh = mesh
 		mi.material_override = mat
-		mi.position = Vector3(_rand(i, 3) * 160.0, 34.0 + _rand(i, 4) * 10.0, _rand(i, 5) * 160.0)
+		mi.position = Vector3(MAP_CENTER.x - 300.0 + _rand(i, 3) * 600.0,
+			40.0 + _rand(i, 4) * 12.0, MAP_CENTER.z - 380.0 + _rand(i, 5) * 760.0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		_clouds.append(mi)
@@ -64,8 +66,9 @@ func _build_birds() -> void:
 		right.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bird.add_child(right)
 		_birds.append({"node": bird, "left": left, "right": right,
-			"cx": 40.0 + _rand(i, 6) * 80.0, "cz": 40.0 + _rand(i, 7) * 80.0,
-			"r": 14.0 + _rand(i, 8) * 12.0, "h": 22.0 + _rand(i, 9) * 8.0,
+			"cx": MAP_CENTER.x - 140.0 + _rand(i, 6) * 280.0,
+			"cz": MAP_CENTER.z - 140.0 + _rand(i, 7) * 280.0,
+			"r": 14.0 + _rand(i, 8) * 12.0, "h": 26.0 + _rand(i, 9) * 8.0,
 			"speed": 0.25 + _rand(i, 10) * 0.2, "phase": _rand(i, 11) * TAU})
 
 func _build_fireflies() -> void:
@@ -94,7 +97,7 @@ func _build_fireflies() -> void:
 	mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mesh.material = mmat
 	_fireflies.draw_pass_1 = mesh
-	_fireflies.position = Vector3(80.0, 6.0, 80.0)
+	_fireflies.position = Vector3(990.0, 6.0, 765.0)
 	add_child(_fireflies)
 
 func _build_mist() -> void:
@@ -126,8 +129,8 @@ func _build_mist() -> void:
 
 func _build_shafts() -> void:
 	for spec in [
-		{"pos": Vector3(17.0, 8.0, 53.5), "rot": Vector3(0.0, 0.0, -24.0), "size": Vector3(10.0, 16.0, 1.0), "s": 0.30},
-		{"pos": Vector3(69.0, 7.0, 76.0), "rot": Vector3(-14.0, 0.0, 10.0), "size": Vector3(7.0, 12.0, 1.0), "s": 0.22},
+		{"pos": Vector3(245.0, 8.0, 451.5), "rot": Vector3(0.0, 0.0, -24.0), "size": Vector3(10.0, 16.0, 1.0), "s": 0.30},
+		{"pos": Vector3(779.0, 7.0, 779.0), "rot": Vector3(-14.0, 0.0, 10.0), "size": Vector3(7.0, 12.0, 1.0), "s": 0.22},
 	]:
 		var shaft := MeshInstance3D.new()
 		var mesh := BoxMesh.new()
@@ -152,7 +155,7 @@ func _build_waterfall() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://src/fx/waterfall.gdshader")
 	plane.material_override = mat
-	plane.position = Vector3(13.5, 7.0, 53.5)
+	plane.position = Vector3(FALLS.x - 1.0, 7.0, FALLS.z)
 	plane.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(plane)
@@ -165,8 +168,8 @@ func _process(delta: float) -> void:
 	for c in _clouds:
 		var node: MeshInstance3D = c
 		node.position.x += delta * 0.55
-		if node.position.x > 190.0:
-			node.position.x = -30.0
+		if node.position.x > MAP_CENTER.x + 320.0:
+			node.position.x = MAP_CENTER.x - 320.0
 	for b in _birds:
 		var bird: Node3D = b["node"]
 		var ang: float = _time * b["speed"] + b["phase"]
