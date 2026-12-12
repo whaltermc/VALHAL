@@ -23,9 +23,9 @@ const AO_LEVELS := [0.42, 0.62, 0.82, 1.0]
 static func build_arrays(snapshot: Dictionary, coord: Vector3i, stride: int = 1) -> Dictionary:
 	var origin := Vector3i(coord.x * VoxelData.SX, 0, coord.z * VoxelData.SZ)
 	var dims := [
-		ceili(VoxelData.SX / float(stride)),
-		ceili(VoxelData.SY / float(stride)),
-		ceili(VoxelData.SZ / float(stride)),
+		int(ceil(VoxelData.SX / float(stride))),
+		int(ceil(VoxelData.SY / float(stride))),
+		int(ceil(VoxelData.SZ / float(stride))),
 	]
 
 	var verts := PackedVector3Array()
@@ -144,7 +144,7 @@ static func _cell_at(snapshot: Dictionary, origin: Vector3i, cell: Array,
 	var lo := [0, 0, 0]
 	var hi := [stride - 1, stride - 1, stride - 1]
 	var mid := [stride >> 1, stride >> 1, stride >> 1]
-	for off: Array in [lo, mid, hi]:
+	for off in [lo, mid, hi]:
 		if id != BlockRegistry.AIR:
 			return id
 		for corner in 8:

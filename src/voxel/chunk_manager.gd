@@ -84,7 +84,7 @@ func stream_around(center_chunk: Vector3i) -> void:
 				continue
 			if not _meshed.has(coord):
 				mark_dirty(coord)
-	for coord: Vector3i in _meshed.keys():
+	for coord in _meshed.keys():
 		if _chunk_lod.get(coord, 0) != _desired_lod(coord):
 			mark_dirty(coord)
 	_unload_far(c)
@@ -100,7 +100,7 @@ func _desired_lod(coord: Vector3i) -> int:
 	return 2
 
 func _unload_far(center: Vector3i) -> void:
-	for coord: Vector3i in _nodes.keys():
+	for coord in _nodes.keys():
 		if maxi(absi(coord.x - center.x), absi(coord.z - center.z)) > UNLOAD_RADIUS:
 			(_nodes[coord] as Node).queue_free()
 			_nodes.erase(coord)
@@ -110,7 +110,7 @@ func _unload_far(center: Vector3i) -> void:
 			if _bodies.has(coord):
 				(_bodies[coord] as Node).queue_free()
 				_bodies.erase(coord)
-	for coord: Vector3i in _dirty.keys():
+	for coord in _dirty.keys():
 		if maxi(absi(coord.x - center.x), absi(coord.z - center.z)) > UNLOAD_RADIUS:
 			_dirty.erase(coord)
 
@@ -133,20 +133,23 @@ func _nearest_dirty() -> Vector3i:
 	var best: Vector3i = _dirty.keys()[0]
 	if priority_center.x >= 0:
 		var best_d := 1 << 30
-		for coord: Vector3i in _dirty.keys():
+		for coord in _dirty.keys():
 			var d := absi(coord.x - priority_center.x) + absi(coord.z - priority_center.z)
 			if d < best_d:
 				best_d = d
 				best = coord
 	return best
 
-## True once the chunk containing this world position has been meshed and has
-## its collision body, i.e. the ground here is solid and walkable.
+## True once the chunk containing this world position holds a full-detail
+## (LOD 0) mesh with collision, i.e. the ground here is solid and walkable.
+## Coarser LOD meshes carry no collision, so a player must never be physics-
+## active over one — the player controller freezes on this check.
 func is_ready_at(world_pos: Vector3) -> bool:
 	var coord := Vector3i(
 		int(floor(world_pos.x / VoxelData.SX)), 0,
 		int(floor(world_pos.z / VoxelData.SZ)))
-	return _nodes.has(coord) and _bodies.has(coord)
+	return _nodes.has(coord) and _bodies.has(coord) \
+		and int(_chunk_lod.get(coord, -1)) == 0
 
 ## True when the two player-height blocks at this world position are air in a
 ## meshed chunk, i.e. a CharacterBody3D can stand here without being embedded
@@ -199,9 +202,13 @@ func _apply(coord: Vector3i, result: Dictionary, lod: int = 0) -> void:
 		node.mesh = mesh
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		_vert_counts[coord] = verts.size()
-		var faces: PackedVector3Array = result.get("col", PackedVector3Array()) \
-			if lod == 0 else PackedVector3Array()
-		_set_collision(coord, faces)
+		## Coarser LODs keep whatever collision the chunk last had: downgrading
+		## must never open a hole under a nearby player, and upgrading rebuilds
+		## it here.
+		if lod == 0:
+			_set_collision(coord, result.get("col", PackedVector3Array()))
+		elif not _bodies.has(coord):
+			_set_collision(coord, PackedVector3Array())
 	stats_chunks = _nodes.size()
 	var total := 0
 	for count in _vert_counts.values():

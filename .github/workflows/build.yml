@@ -7,7 +7,8 @@ on:
   workflow_dispatch:
 
 env:
-  GODOT_VERSION: 4.7-stable
+  GODOT_VERSION: 4.1.4-stable
+  GODRUST_TPL_URL: https://github.com/whaltermc/Godrust/releases/download/latest/godrust-android-templates-arm64-template_release.tpz
 
 jobs:
   validate:
@@ -25,12 +26,12 @@ jobs:
           godot --version
 
       - name: Import resources
-        run: godot --headless --import
+        run: godot --headless --editor --quit
 
       - name: Smoke test (world build, meshing, main scene)
         run: |
           set -o pipefail
-          timeout 240 godot --headless --verbose --scene res://tests/smoke.tscn 2>&1 | tee /tmp/smoke.log | tail -60 || true
+          timeout 240 godot --headless --verbose res://tests/smoke.tscn 2>&1 | tee /tmp/smoke.log | tail -60 || true
           if grep -q "SCRIPT ERROR\|ERROR: Failed to load\|SMOKE: FAIL" /tmp/smoke.log; then
             echo "::error::Smoke test failed"
             exit 1
@@ -54,15 +55,20 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses > /dev/null || true
 
-      - name: Install Godot and export templates
+      - name: Install Godot and Godrust wgpu export templates
         run: |
           wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
           unzip -q "Godot_v${GODOT_VERSION}_linux.x86_64.zip"
           sudo mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
-          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
-          unzip -q "Godot_v${GODOT_VERSION}_export_templates.tpz"
-          mkdir -p ~/.local/share/godot/export_templates
-          mv templates ~/.local/share/godot/export_templates/4.7.stable
+          wget -q "${GODRUST_TPL_URL}" -O godrust-templates.tpz
+          mkdir -p /tmp/tpl ~/.local/share/godot/export_templates/4.1.4.stable
+          unzip -q godrust-templates.tpz -d /tmp/tpl
+          if [ -d /tmp/tpl/templates ]; then
+            mv /tmp/tpl/templates/* ~/.local/share/godot/export_templates/4.1.4.stable/
+          else
+            mv /tmp/tpl/* ~/.local/share/godot/export_templates/4.1.4.stable/
+          fi
+          ls -la ~/.local/share/godot/export_templates/4.1.4.stable/
 
       - name: Point editor settings at CI SDK paths
         run: |

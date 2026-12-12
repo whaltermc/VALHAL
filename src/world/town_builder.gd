@@ -102,9 +102,9 @@ func _hash(x: int, z: int, salt: int = 0) -> float:
 	return float(absi(n) % 1000) / 1000.0
 
 func _rasterize_polylines() -> void:
-	for pts: Array in [DAET_ROAD]:
+	for pts in [DAET_ROAD]:
 		_stamp_polyline(pts, 3.4, BlockRegistry.ASPHALT)
-	for pts: Array in BARANGAY_ROADS:
+	for pts in BARANGAY_ROADS:
 		_stamp_polyline(pts, 2.4, BlockRegistry.CONCRETE)
 	_stamp_river()
 
@@ -182,7 +182,7 @@ func _terrain_h(x: int, z: int) -> int:
 	if TOWN_RECT.has_point(Vector2i(x, z)) or BRIDGE_VALLEY.has_point(Vector2i(x, z)) \
 			or RICE_RECT.has_point(Vector2i(x, z)):
 		h = 3
-	for b: Dictionary in BARANGAYS:
+	for b in BARANGAYS:
 		var c: Vector2i = b["c"]
 		if absi(x - c.x) <= 18 and absi(z - c.y) <= 14:
 			h = 3
@@ -493,7 +493,7 @@ func _welcome_arch() -> void:
 func _barangays() -> void:
 	var walls := [BlockRegistry.PAINT_GREEN, BlockRegistry.BRICK_RED,
 		BlockRegistry.PAINT_BLUE, BlockRegistry.CONCRETE]
-	for b: Dictionary in BARANGAYS:
+	for b in BARANGAYS:
 		var c: Vector2i = b["c"]
 		for z in range(c.y - 12, c.y + 12):
 			for x in range(c.x - 16, c.x + 16):

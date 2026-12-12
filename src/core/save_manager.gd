@@ -103,5 +103,5 @@ func _player_pos() -> Array:
 	var player := get_tree().get_first_node_in_group("player")
 	if player is Node3D:
 		var p: Vector3 = player.position
-		return [snappedf(p.x, 0.1), snappedf(p.y, 0.1), snappedf(p.z, 0.1)]
+		return [snapped(p.x, 0.1), snapped(p.y, 0.1), snapped(p.z, 0.1)]
 	return []

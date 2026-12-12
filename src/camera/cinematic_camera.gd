@@ -16,6 +16,9 @@ var _following := false
 var _intro_running := false
 var _focus_target := Vector3.ZERO
 var _focusing := false
+var _base_offset := Vector3(0.0, 8.5, 13.5)
+var _orbit_yaw := 0.0
+var _dragging := false
 
 func _ready() -> void:
 	_cam = Camera3D.new()
@@ -25,13 +28,23 @@ func _ready() -> void:
 	add_child(_cam)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _intro_running:
+	if _intro_running:
+		var skip: bool = (event is InputEventScreenTouch and event.pressed) \
+			or (event is InputEventMouseButton and event.pressed) \
+			or event.is_action_pressed("jump") or event.is_action_pressed("ui_accept")
+		if skip:
+			_end_intro()
 		return
-	var skip: bool = (event is InputEventScreenTouch and event.pressed) \
-		or (event is InputEventMouseButton and event.pressed) \
-		or event.is_action_pressed("jump") or event.is_action_pressed("ui_accept")
-	if skip:
-		_end_intro()
+	if event is InputEventScreenTouch:
+		_dragging = event.pressed
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_dragging = event.pressed
+	elif event is InputEventScreenDrag and _dragging:
+		_orbit_yaw = wrapf(_orbit_yaw - event.relative.x * 0.008, -PI, PI)
+		follow_offset = _base_offset.rotated(Vector3.UP, _orbit_yaw)
+	elif event is InputEventMouseMotion and _dragging:
+		_orbit_yaw = wrapf(_orbit_yaw - event.relative.x * 0.008, -PI, PI)
+		follow_offset = _base_offset.rotated(Vector3.UP, _orbit_yaw)
 
 func _end_intro() -> void:
 	_intro_running = false
