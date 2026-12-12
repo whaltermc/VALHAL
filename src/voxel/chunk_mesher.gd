@@ -94,7 +94,7 @@ static func build_arrays(snapshot: Dictionary, coord: Vector3i, stride: int = 1)
 						var v_before := verts.size()
 						var i_before := indices.size()
 						_emit(verts, normals, colors, indices, s, i, j, w, h, d, u, v, m, stride)
-						if stride == 1 and int(m[0]) != BlockRegistry.WATER:
+						if stride <= 2 and int(m[0]) != BlockRegistry.WATER:
 							for k in range(i_before, indices.size()):
 								col_faces.append(verts[indices[k]])
 						for hh in h:

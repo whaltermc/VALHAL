@@ -6,21 +6,14 @@ extends Node3D
 ## shared ShaderMaterial for all chunks.
 
 const MAX_INFLIGHT := 6
-const VIEW_RADIUS := 9
+const VIEW_RADIUS := 12
 const UNLOAD_RADIUS := VIEW_RADIUS + 2
 ## Stride per LOD band; distance bands are Chebyshev distance in chunks from
-## the stream centre: <=3 full detail, <=6 half, else quarter.
+## the stream centre: <=4 full detail with collision, <=8 half detail with
+## collision, else quarter detail (visual only).
 const LOD_STRIDES := [1, 2, 4]
-const LOD0_RADIUS := 3
-const LOD1_RADIUS := 6
-
-## Per-task result holder. The worker writes `result` and touches nothing else;
-## the main thread reads it only after the task reports completed, so no shared
-## mutex or cross-thread member access is needed.
-class MeshJob:
-	var coord: Vector3i
-	var lod := 0
-	var result: Dictionary = {}
+const LOD0_RADIUS := 4
+const LOD1_RADIUS := 8
 
 var data := VoxelData.new()
 var stats_chunks := 0
@@ -52,6 +45,10 @@ func _ready() -> void:
 	var shader: Shader = load("res://src/voxel/voxel_surface.gdshader")
 	_material = ShaderMaterial.new()
 	_material.shader = shader
+	## Force-compile the mesher on the main thread before any worker task runs:
+	## on 4.1.x, first-touch compilation from a worker thread races and leaves
+	## static methods unresolvable.
+	ChunkMesher.build_arrays({}, Vector3i.ZERO)
 
 func mark_dirty(coord: Vector3i) -> void:
 	_dirty[coord] = true
@@ -122,12 +119,10 @@ func _dispatch() -> void:
 			chunk_generator.call(coord.x, coord.z)
 			_generated[coord] = true
 		var snapshot := data.snapshot()
-		var job := MeshJob.new()
-		job.coord = coord
-		job.lod = _desired_lod(coord)
+		var task := {"coord": coord, "lod": _desired_lod(coord), "result": {}}
 		var task_id := WorkerThreadPool.add_task(
-			_mesh_task.bind(job, snapshot), false, "voxel greedy mesh")
-		_jobs[coord] = {"id": task_id, "job": job}
+			_mesh_task.bind(task, snapshot), false, "voxel greedy mesh")
+		_jobs[coord] = {"id": task_id, "task": task}
 
 func _nearest_dirty() -> Vector3i:
 	var best: Vector3i = _dirty.keys()[0]
@@ -166,8 +161,12 @@ func is_position_clear(world_pos: Vector3) -> bool:
 	return data.get_block(feet) == BlockRegistry.AIR \
 		and data.get_block(feet + Vector3i(0, 1, 0)) == BlockRegistry.AIR
 
-func _mesh_task(job: MeshJob, snapshot: Dictionary) -> void:
-	job.result = ChunkMesher.build_arrays(snapshot, job.coord, LOD_STRIDES[job.lod])
+## Worker task: reads only the snapshot, writes only into the task Dictionary
+## (native types are thread-safe; the main thread reads it after completion).
+func _mesh_task(task: Dictionary, snapshot: Dictionary) -> void:
+	var coord: Vector3i = task["coord"]
+	var lod: int = task["lod"]
+	task["result"] = ChunkMesher.build_arrays(snapshot, coord, LOD_STRIDES[lod])
 
 func _collect() -> void:
 	for coord in _jobs.keys():
@@ -175,7 +174,8 @@ func _collect() -> void:
 		if WorkerThreadPool.is_task_completed(entry.id):
 			WorkerThreadPool.wait_for_task_completion(entry.id)
 			_jobs.erase(coord)
-			_apply(coord, entry.job.result, entry.job.lod)
+			var task: Dictionary = entry["task"]
+			_apply(coord, task["result"], task["lod"])
 
 func _apply(coord: Vector3i, result: Dictionary, lod: int = 0) -> void:
 	if _stream_center.x > -9000 and maxi(absi(coord.x - _stream_center.x),
@@ -202,10 +202,10 @@ func _apply(coord: Vector3i, result: Dictionary, lod: int = 0) -> void:
 		node.mesh = mesh
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		_vert_counts[coord] = verts.size()
-		## Coarser LODs keep whatever collision the chunk last had: downgrading
-		## must never open a hole under a nearby player, and upgrading rebuilds
-		## it here.
-		if lod == 0:
+		## LOD 0 and 1 rebuild collision from the mesh; coarser LOD 2 keeps
+		## whatever collision the chunk last had: downgrading must never open a
+		## hole under a nearby player, and upgrading rebuilds it here.
+		if lod <= 1:
 			_set_collision(coord, result.get("col", PackedVector3Array()))
 		elif not _bodies.has(coord):
 			_set_collision(coord, PackedVector3Array())
