@@ -186,7 +186,8 @@ func _npc(display_name: String, id: String, pos: Vector3, facing: float, palette
 	var npc := Npc.new()
 	npc.name = display_name.replace(" ", "")
 	npc.setup(display_name, id, palette, facing)
-	npc.position = pos	add_child(npc)
+	npc.position = pos
+	add_child(npc)
 
 func _setup_light_and_sky() -> void:
 	_sky_mat = ProceduralSkyMaterial.new()
