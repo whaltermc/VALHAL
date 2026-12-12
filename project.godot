@@ -15,7 +15,6 @@ config/icon="res://icon.svg"
 [autoload]
 
 EventBus="*res://src/core/event_bus.gd"
-CarConfig="*res://src/cars/car_config.gd"
 QualityManager="*res://src/core/quality_manager.gd"
 StoryFlags="*res://src/core/story_flags.gd"
 Controls="*res://src/core/controls.gd"

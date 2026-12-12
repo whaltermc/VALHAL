@@ -1,11 +1,13 @@
 class_name ChunkManager
 extends Node3D
-## Owns voxel data and chunk nodes. Remeshes run on WorkerThreadPool: each task
-## reads an isolated VoxelData snapshot and returns raw arrays; the main thread
-## polls results and builds the ArrayMesh. One MeshInstance3D per chunk, one
-## shared ShaderMaterial for all chunks.
+## Owns voxel data and chunk nodes. All generation and meshing runs on the main
+## thread inside a per-frame time budget: the 4.1.4 GDScript VM corrupts method
+## lookups when scripts run on worker threads while the main thread executes
+## GDScript, so background meshing is not safe on this engine. One MeshInstance3D
+## per chunk, one shared ShaderMaterial for all chunks.
 
-const MAX_INFLIGHT := 6
+## Wall-clock budget per frame for generation + meshing work (milliseconds).
+const FRAME_BUDGET_MS := 8.0
 const VIEW_RADIUS := 12
 const UNLOAD_RADIUS := VIEW_RADIUS + 2
 ## Stride per LOD band; distance bands are Chebyshev distance in chunks from
@@ -34,21 +36,20 @@ var _meshed: Dictionary = {}
 var _chunk_lod: Dictionary = {}
 
 var _material: ShaderMaterial
+var _mesher := ChunkMesher.new()
 var _nodes: Dictionary = {}
 var _bodies: Dictionary = {}
 var _vert_counts: Dictionary = {}
 var _dirty: Dictionary = {}
-var _jobs: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group("chunk_manager")
 	var shader: Shader = load("res://src/voxel/voxel_surface.gdshader")
 	_material = ShaderMaterial.new()
 	_material.shader = shader
-	## Force-compile the mesher on the main thread before any worker task runs:
-	## on 4.1.x, first-touch compilation from a worker thread races and leaves
-	## static methods unresolvable.
-	ChunkMesher.build_arrays({}, Vector3i.ZERO)
+	## Force-compile the mesher and shader before first use so the first real
+	## chunk is not inflated by lazy script/resource compilation.
+	_mesher.build_arrays({}, Vector3i.ZERO)
 
 func mark_dirty(coord: Vector3i) -> void:
 	_dirty[coord] = true
@@ -62,12 +63,20 @@ func remesh_all() -> void:
 		mark_dirty(coord)
 
 func _process(_delta: float) -> void:
-	_dispatch()
-	_collect()
+	var deadline := Time.get_ticks_usec() + int(FRAME_BUDGET_MS * 1000.0)
+	while not _dirty.is_empty() and Time.get_ticks_usec() < deadline:
+		var coord := _nearest_dirty()
+		_dirty.erase(coord)
+		if chunk_generator.is_valid() and not _generated.has(coord):
+			chunk_generator.call(coord.x, coord.z)
+			_generated[coord] = true
+		var snapshot := data.snapshot()
+		var lod := _desired_lod(coord)
+		_apply(coord, _mesher.build_arrays(snapshot, coord, LOD_STRIDES[lod]), lod)
 
-## Points streaming at the chunk containing this world-space chunk coordinate.
-## Only chunks within VIEW_RADIUS generate terrain data and get meshes; meshes
-## beyond UNLOAD_RADIUS are freed (their voxel data is kept).
+## Points streaming at this chunk coordinate. Only chunks within VIEW_RADIUS
+## generate terrain data and get meshes; meshes beyond UNLOAD_RADIUS are freed
+## (their voxel data is kept).
 func stream_around(center_chunk: Vector3i) -> void:
 	var c := Vector3i(center_chunk.x, 0, center_chunk.z)
 	if c == _stream_center:
@@ -111,19 +120,6 @@ func _unload_far(center: Vector3i) -> void:
 		if maxi(absi(coord.x - center.x), absi(coord.z - center.z)) > UNLOAD_RADIUS:
 			_dirty.erase(coord)
 
-func _dispatch() -> void:
-	while _jobs.size() < MAX_INFLIGHT and not _dirty.is_empty():
-		var coord := _nearest_dirty()
-		_dirty.erase(coord)
-		if chunk_generator.is_valid() and not _generated.has(coord):
-			chunk_generator.call(coord.x, coord.z)
-			_generated[coord] = true
-		var snapshot := data.snapshot()
-		var task := {"coord": coord, "lod": _desired_lod(coord), "result": {}}
-		var task_id := WorkerThreadPool.add_task(
-			_mesh_task.bind(task, snapshot), false, "voxel greedy mesh")
-		_jobs[coord] = {"id": task_id, "task": task}
-
 func _nearest_dirty() -> Vector3i:
 	var best: Vector3i = _dirty.keys()[0]
 	if priority_center.x >= 0:
@@ -160,22 +156,6 @@ func is_position_clear(world_pos: Vector3) -> bool:
 		int(floor(world_pos.y)), base.z + int(floor(world_pos.z)) % VoxelData.SZ)
 	return data.get_block(feet) == BlockRegistry.AIR \
 		and data.get_block(feet + Vector3i(0, 1, 0)) == BlockRegistry.AIR
-
-## Worker task: reads only the snapshot, writes only into the task Dictionary
-## (native types are thread-safe; the main thread reads it after completion).
-func _mesh_task(task: Dictionary, snapshot: Dictionary) -> void:
-	var coord: Vector3i = task["coord"]
-	var lod: int = task["lod"]
-	task["result"] = ChunkMesher.build_arrays(snapshot, coord, LOD_STRIDES[lod])
-
-func _collect() -> void:
-	for coord in _jobs.keys():
-		var entry: Dictionary = _jobs[coord]
-		if WorkerThreadPool.is_task_completed(entry.id):
-			WorkerThreadPool.wait_for_task_completion(entry.id)
-			_jobs.erase(coord)
-			var task: Dictionary = entry["task"]
-			_apply(coord, task["result"], task["lod"])
 
 func _apply(coord: Vector3i, result: Dictionary, lod: int = 0) -> void:
 	if _stream_center.x > -9000 and maxi(absi(coord.x - _stream_center.x),
@@ -233,12 +213,3 @@ func _set_collision(coord: Vector3i, faces: PackedVector3Array) -> void:
 	var col := CollisionShape3D.new()
 	col.shape = shape
 	body.add_child(col)
-
-static func _trimesh_faces(arrays: Array) -> PackedVector3Array:
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var faces := PackedVector3Array()
-	faces.resize(idx.size())
-	for i in idx.size():
-		faces[i] = verts[idx[i]]
-	return faces
