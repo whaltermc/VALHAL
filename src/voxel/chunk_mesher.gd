@@ -6,6 +6,9 @@ extends RefCounted
 ## Classic 0fps greedy algorithm extended with baked vertex AO: a mask cell
 ## stores block id, face direction and the 4 corner AO levels, and quads only
 ## merge when all of those match, so AO stays correct on merged faces.
+## `stride` builds LOD geometry: cells of stride^3 blocks (occupancy probed at
+## corners and centre, no AO), roughly stride^3 fewer cells to mesh. Collision
+## faces are only produced at stride 1 — distant LOD chunks are not walkable.
 ## Returns {"arrays": mesh arrays, "col": collision faces} — collision skips
 ## WATER blocks so rivers and pools are wadeable.
 
@@ -17,9 +20,13 @@ const SHADE := [0.80, 0.80, 1.0, 0.55, 0.92, 0.92]
 # AO level 0 (fully occluded corner) .. 3 (open corner).
 const AO_LEVELS := [0.42, 0.62, 0.82, 1.0]
 
-static func build_arrays(snapshot: Dictionary, coord: Vector3i) -> Dictionary:
+static func build_arrays(snapshot: Dictionary, coord: Vector3i, stride: int = 1) -> Dictionary:
 	var origin := Vector3i(coord.x * VoxelData.SX, 0, coord.z * VoxelData.SZ)
-	var dims := [VoxelData.SX, VoxelData.SY, VoxelData.SZ]
+	var dims := [
+		ceili(VoxelData.SX / float(stride)),
+		ceili(VoxelData.SY / float(stride)),
+		ceili(VoxelData.SZ / float(stride)),
+	]
 
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -43,23 +50,26 @@ static func build_arrays(snapshot: Dictionary, coord: Vector3i) -> Dictionary:
 				for i in dims[u]:
 					x[u] = i
 					x[v] = j
-					var a_id := _block_at(snapshot, Vector3i(
-						origin.x + x[0], origin.y + x[1], origin.z + x[2]))
-					var b_id := _block_at(snapshot, Vector3i(
-						origin.x + x[0] + q[0], origin.y + x[1] + q[1], origin.z + x[2] + q[2]))
+					var ca := _cell_at(snapshot, origin, x, stride)
+					var cb := _cell_at(snapshot, origin,
+						[x[0] + q[0], x[1] + q[1], x[2] + q[2]], stride)
 					var face_dir := 0
 					var id := 0
-					if a_id != BlockRegistry.AIR and b_id == BlockRegistry.AIR:
+					if ca != BlockRegistry.AIR and cb == BlockRegistry.AIR:
 						face_dir = 1
-						id = a_id
-					elif b_id != BlockRegistry.AIR and a_id == BlockRegistry.AIR:
+						id = ca
+					elif cb != BlockRegistry.AIR and ca == BlockRegistry.AIR:
 						face_dir = -1
-						id = b_id
+						id = cb
 					else:
 						mask[n] = null
 						n += 1
 						continue
-					var ao := _face_ao(snapshot, origin, s, i, j, d, u, v, face_dir)
+					var ao: Array
+					if stride == 1:
+						ao = _face_ao(snapshot, origin, s, i, j, d, u, v, face_dir)
+					else:
+						ao = [3, 3, 3, 3]
 					mask[n] = [id, face_dir, ao[0], ao[1], ao[2], ao[3]]
 					n += 1
 
@@ -83,8 +93,8 @@ static func build_arrays(snapshot: Dictionary, coord: Vector3i) -> Dictionary:
 								h += 1
 						var v_before := verts.size()
 						var i_before := indices.size()
-						_emit(verts, normals, colors, indices, s, i, j, w, h, d, u, v, m)
-						if int(m[0]) != BlockRegistry.WATER:
+						_emit(verts, normals, colors, indices, s, i, j, w, h, d, u, v, m, stride)
+						if stride == 1 and int(m[0]) != BlockRegistry.WATER:
 							for k in range(i_before, indices.size()):
 								col_faces.append(verts[indices[k]])
 						for hh in h:
@@ -123,6 +133,30 @@ static func _block_at(snapshot: Dictionary, p: Vector3i) -> int:
 		return BlockRegistry.AIR
 	return (arr as PackedByteArray)[(p.y << 8) | ((p.z & 15) << 4) | (p.x & 15)]
 
+# Occupancy of one strided cell: any solid block among probes at the corners
+# and centre. Cheap, and catches walls and roofs at all three LOD strides.
+static func _cell_at(snapshot: Dictionary, origin: Vector3i, cell: Array,
+		stride: int) -> int:
+	if stride == 1:
+		return _block_at(snapshot, Vector3i(
+			origin.x + cell[0], origin.y + cell[1], origin.z + cell[2]))
+	var id := BlockRegistry.AIR
+	var lo := [0, 0, 0]
+	var hi := [stride - 1, stride - 1, stride - 1]
+	var mid := [stride >> 1, stride >> 1, stride >> 1]
+	for off: Array in [lo, mid, hi]:
+		if id != BlockRegistry.AIR:
+			return id
+		for corner in 8:
+			var p := [origin.x + cell[0], origin.y + cell[1], origin.z + cell[2]]
+			p[0] += off[0] if (corner & 1) != 0 else 0
+			p[1] += off[1] if (corner & 2) != 0 else 0
+			p[2] += off[2] if (corner & 4) != 0 else 0
+			id = _block_at(snapshot, Vector3i(p[0], p[1], p[2]))
+			if id != BlockRegistry.AIR:
+				break
+	return id
+
 # Corner order per face: (u0,v0), (u1,v0), (u1,v1), (u0,v1).
 static func _face_ao(snapshot: Dictionary, origin: Vector3i, s: int, i: int, j: int,
 		d: int, u: int, v: int, face_dir: int) -> Array:
@@ -151,22 +185,23 @@ static func _solid_uv(snapshot: Dictionary, o: Array, layer: int, ui: int, vi: i
 
 static func _emit(verts: PackedVector3Array, normals: PackedVector3Array,
 		colors: PackedColorArray, indices: PackedInt32Array,
-		s: int, i: int, j: int, w: int, h: int, d: int, u: int, v: int, m: Array) -> void:
+		s: int, i: int, j: int, w: int, h: int, d: int, u: int, v: int, m: Array,
+		stride: int = 1) -> void:
 	var id := int(m[0])
 	var face_dir := int(m[1])
 	var ao := [m[2], m[3], m[4], m[5]]
 	var base := verts.size()
 
 	var p0a := [0.0, 0.0, 0.0]
-	p0a[d] = s + 1.0
-	p0a[u] = float(i)
-	p0a[v] = float(j)
+	p0a[d] = float((s + 1) * stride)
+	p0a[u] = float(i * stride)
+	p0a[v] = float(j * stride)
 	var p0 := Vector3(p0a[0], p0a[1], p0a[2])
 
 	var eu := [0.0, 0.0, 0.0]
-	eu[u] = float(w)
+	eu[u] = float(w * stride)
 	var ev := [0.0, 0.0, 0.0]
-	ev[v] = float(h)
+	ev[v] = float(h * stride)
 	var pu := Vector3(eu[0], eu[1], eu[2])
 	var pv := Vector3(ev[0], ev[1], ev[2])
 	var puv := p0 + pu + pv

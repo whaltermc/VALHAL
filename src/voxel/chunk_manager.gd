@@ -8,12 +8,18 @@ extends Node3D
 const MAX_INFLIGHT := 6
 const VIEW_RADIUS := 9
 const UNLOAD_RADIUS := VIEW_RADIUS + 2
+## Stride per LOD band; distance bands are Chebyshev distance in chunks from
+## the stream centre: <=3 full detail, <=6 half, else quarter.
+const LOD_STRIDES := [1, 2, 4]
+const LOD0_RADIUS := 3
+const LOD1_RADIUS := 6
 
 ## Per-task result holder. The worker writes `result` and touches nothing else;
 ## the main thread reads it only after the task reports completed, so no shared
 ## mutex or cross-thread member access is needed.
 class MeshJob:
 	var coord: Vector3i
+	var lod := 0
 	var result: Dictionary = {}
 
 var data := VoxelData.new()
@@ -32,6 +38,7 @@ var gen_limit := 96
 var _stream_center := Vector3i(-9999, 0, -9999)
 var _generated: Dictionary = {}
 var _meshed: Dictionary = {}
+var _chunk_lod: Dictionary = {}
 
 var _material: ShaderMaterial
 var _nodes: Dictionary = {}
@@ -77,7 +84,20 @@ func stream_around(center_chunk: Vector3i) -> void:
 				continue
 			if not _meshed.has(coord):
 				mark_dirty(coord)
+	for coord: Vector3i in _meshed.keys():
+		if _chunk_lod.get(coord, 0) != _desired_lod(coord):
+			mark_dirty(coord)
 	_unload_far(c)
+
+func _desired_lod(coord: Vector3i) -> int:
+	if _stream_center.x < -9000:
+		return 0
+	var dist := maxi(absi(coord.x - _stream_center.x), absi(coord.z - _stream_center.z))
+	if dist <= LOD0_RADIUS:
+		return 0
+	if dist <= LOD1_RADIUS:
+		return 1
+	return 2
 
 func _unload_far(center: Vector3i) -> void:
 	for coord: Vector3i in _nodes.keys():
@@ -86,6 +106,7 @@ func _unload_far(center: Vector3i) -> void:
 			_nodes.erase(coord)
 			_vert_counts.erase(coord)
 			_meshed.erase(coord)
+			_chunk_lod.erase(coord)
 			if _bodies.has(coord):
 				(_bodies[coord] as Node).queue_free()
 				_bodies.erase(coord)
@@ -103,6 +124,7 @@ func _dispatch() -> void:
 		var snapshot := data.snapshot()
 		var job := MeshJob.new()
 		job.coord = coord
+		job.lod = _desired_lod(coord)
 		var task_id := WorkerThreadPool.add_task(
 			_mesh_task.bind(job, snapshot), false, "voxel greedy mesh")
 		_jobs[coord] = {"id": task_id, "job": job}
@@ -142,7 +164,7 @@ func is_position_clear(world_pos: Vector3) -> bool:
 		and data.get_block(feet + Vector3i(0, 1, 0)) == BlockRegistry.AIR
 
 func _mesh_task(job: MeshJob, snapshot: Dictionary) -> void:
-	job.result = ChunkMesher.build_arrays(snapshot, job.coord)
+	job.result = ChunkMesher.build_arrays(snapshot, job.coord, LOD_STRIDES[job.lod])
 
 func _collect() -> void:
 	for coord in _jobs.keys():
@@ -150,13 +172,14 @@ func _collect() -> void:
 		if WorkerThreadPool.is_task_completed(entry.id):
 			WorkerThreadPool.wait_for_task_completion(entry.id)
 			_jobs.erase(coord)
-			_apply(coord, entry.job.result)
+			_apply(coord, entry.job.result, entry.job.lod)
 
-func _apply(coord: Vector3i, result: Dictionary) -> void:
+func _apply(coord: Vector3i, result: Dictionary, lod: int = 0) -> void:
 	if _stream_center.x > -9000 and maxi(absi(coord.x - _stream_center.x),
 			absi(coord.z - _stream_center.z)) > UNLOAD_RADIUS:
 		return
 	_meshed[coord] = true
+	_chunk_lod[coord] = lod
 	var node: MeshInstance3D = _nodes.get(coord)
 	if node == null:
 		node = MeshInstance3D.new()
@@ -176,13 +199,16 @@ func _apply(coord: Vector3i, result: Dictionary) -> void:
 		node.mesh = mesh
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		_vert_counts[coord] = verts.size()
-		var faces: PackedVector3Array = result.get("col", _trimesh_faces(arrays))
+		var faces: PackedVector3Array = result.get("col", PackedVector3Array()) \
+			if lod == 0 else PackedVector3Array()
 		_set_collision(coord, faces)
 	stats_chunks = _nodes.size()
 	var total := 0
 	for count in _vert_counts.values():
 		total += int(count)
 	stats_vertices = total
+	if _chunk_lod.get(coord, lod) != _desired_lod(coord):
+		mark_dirty(coord)
 
 func _set_collision(coord: Vector3i, faces: PackedVector3Array) -> void:
 	var body: StaticBody3D = _bodies.get(coord)
