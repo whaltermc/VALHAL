@@ -77,17 +77,17 @@ jobs:
             -storepass android -alias androiddebugkey -keypass android \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
-          cat > ~/.config/godot/editor_settings-4.tres <<EOF
-          config_version=5
-
-          [editor_settings]
-
-          export/android/java_sdk_path = "$JAVA_HOME"
-          export/android/android_sdk_path = "$ANDROID_HOME"
-          export/android/debug_keystore = "$HOME/.config/godot/android_debug.keystore"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
-          EOF
+          {
+            echo "[gd_resource type=\"EditorSettings\" format=3]"
+            echo ""
+            echo "[resource]"
+            echo "export/android/java_sdk_path=\"$JAVA_HOME\""
+            echo "export/android/android_sdk_path=\"$ANDROID_HOME\""
+            echo "export/android/debug_keystore=\"$HOME/.config/godot/android_debug.keystore\""
+            echo "export/android/debug_keystore_user=\"androiddebugkey\""
+            echo "export/android/debug_keystore_pass=\"android\""
+          } > ~/.config/godot/editor_settings-4.tres
+          cat ~/.config/godot/editor_settings-4.tres
 
       # The prebuilt debug template from the tpz is used directly: the Gradle
       # source template install hangs under --headless in CI. Switch back only
