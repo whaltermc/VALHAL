@@ -68,6 +68,10 @@ jobs:
           else
             mv /tmp/tpl/* ~/.local/share/godot/export_templates/4.1.4.stable/
           fi
+          # The Godrust tpz ships only the release template; the debug export
+          # looks for android_debug.apk, so clone the release one over it.
+          cp ~/.local/share/godot/export_templates/4.1.4.stable/android_release.apk \
+            ~/.local/share/godot/export_templates/4.1.4.stable/android_debug.apk
           ls -la ~/.local/share/godot/export_templates/4.1.4.stable/
 
       - name: Point editor settings at CI SDK paths
