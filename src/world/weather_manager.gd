@@ -1,20 +1,29 @@
 class_name WeatherManager
 extends Node
-## Drives time-of-day lighting (sunset -> night keyframes) and weather states
-## (clear / cloudy / rain) with a wet-street response in the shared voxel
-## shader. Rain particles are gated by the quality preset so Mali devices can
-## run the visual mood without them.
+## Drives time-of-day lighting (tropical midday -> afternoon -> sunset -> night
+## keyframes) and weather states (clear / cloudy / rain) with a wet-street
+## response in the shared voxel shader. Rain particles are gated by the quality
+## preset so Mali devices can run the visual mood without them.
 
 const TIME_KEYFRAMES := [
-	{"hour": 18.0, "top": Color(0.23, 0.18, 0.36), "horizon": Color(0.99, 0.60, 0.34),
-		"sun": Color(1.0, 0.72, 0.50), "sun_energy": 1.3, "pitch": -18.0,
-		"fog": Color(0.93, 0.56, 0.36), "fog_density": 0.0045},
-	{"hour": 19.0, "top": Color(0.16, 0.13, 0.30), "horizon": Color(0.80, 0.45, 0.36),
-		"sun": Color(1.0, 0.62, 0.46), "sun_energy": 1.0, "pitch": -26.0,
-		"fog": Color(0.55, 0.40, 0.42), "fog_density": 0.006},
-	{"hour": 20.0, "top": Color(0.10, 0.10, 0.22), "horizon": Color(0.42, 0.28, 0.40),
-		"sun": Color(0.80, 0.72, 0.95), "sun_energy": 0.6, "pitch": -40.0,
-		"fog": Color(0.30, 0.26, 0.38), "fog_density": 0.008},
+	{"hour": 12.0, "top": Color(0.28, 0.50, 0.85), "horizon": Color(0.78, 0.88, 0.95),
+		"sun": Color(1.0, 0.97, 0.90), "sun_energy": 1.25, "pitch": -55.0,
+		"fog": Color(0.80, 0.88, 0.90), "fog_density": 0.0022},
+	{"hour": 15.0, "top": Color(0.27, 0.47, 0.83), "horizon": Color(0.85, 0.90, 0.93),
+		"sun": Color(1.0, 0.95, 0.85), "sun_energy": 1.2, "pitch": -38.0,
+		"fog": Color(0.82, 0.88, 0.89), "fog_density": 0.0026},
+	{"hour": 17.5, "top": Color(0.30, 0.42, 0.72), "horizon": Color(0.94, 0.82, 0.62),
+		"sun": Color(1.0, 0.90, 0.74), "sun_energy": 1.15, "pitch": -20.0,
+		"fog": Color(0.86, 0.83, 0.76), "fog_density": 0.0030},
+	{"hour": 18.5, "top": Color(0.20, 0.18, 0.36), "horizon": Color(0.92, 0.62, 0.42),
+		"sun": Color(1.0, 0.78, 0.58), "sun_energy": 1.0, "pitch": -14.0,
+		"fog": Color(0.72, 0.60, 0.52), "fog_density": 0.0038},
+	{"hour": 19.5, "top": Color(0.14, 0.12, 0.28), "horizon": Color(0.72, 0.44, 0.38),
+		"sun": Color(1.0, 0.66, 0.50), "sun_energy": 0.75, "pitch": -24.0,
+		"fog": Color(0.44, 0.36, 0.40), "fog_density": 0.0055},
+	{"hour": 20.5, "top": Color(0.09, 0.09, 0.20), "horizon": Color(0.38, 0.28, 0.38),
+		"sun": Color(0.80, 0.74, 0.95), "sun_energy": 0.55, "pitch": -38.0,
+		"fog": Color(0.26, 0.24, 0.34), "fog_density": 0.0075},
 	{"hour": 21.5, "top": Color(0.07, 0.09, 0.18), "horizon": Color(0.26, 0.22, 0.34),
 		"sun": Color(0.62, 0.70, 0.95), "sun_energy": 0.45, "pitch": -55.0,
 		"fog": Color(0.14, 0.14, 0.24), "fog_density": 0.009},

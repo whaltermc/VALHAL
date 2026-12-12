@@ -80,6 +80,21 @@ func is_ready_at(world_pos: Vector3) -> bool:
 		int(floor(world_pos.z / VoxelData.SZ)))
 	return _nodes.has(coord) and _bodies.has(coord)
 
+## True when the two player-height blocks at this world position are air in a
+## meshed chunk, i.e. a CharacterBody3D can stand here without being embedded
+## in terrain or a building.
+func is_position_clear(world_pos: Vector3) -> bool:
+	var cx := int(floor(world_pos.x / VoxelData.SX))
+	var cz := int(floor(world_pos.z / VoxelData.SZ))
+	var coord := Vector3i(cx, 0, cz)
+	if not _nodes.has(coord):
+		return false
+	var base := Vector3i(cx * VoxelData.SX, 0, cz * VoxelData.SZ)
+	var feet := Vector3i(base.x + int(floor(world_pos.x)) % VoxelData.SX,
+		int(floor(world_pos.y)), base.z + int(floor(world_pos.z)) % VoxelData.SZ)
+	return data.get_block(feet) == BlockRegistry.AIR \
+		and data.get_block(feet + Vector3i(0, 1, 0)) == BlockRegistry.AIR
+
 func _mesh_task(job: MeshJob, snapshot: Dictionary) -> void:
 	job.result = ChunkMesher.build_arrays(snapshot, job.coord)
 

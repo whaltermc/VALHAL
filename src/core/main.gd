@@ -205,13 +205,13 @@ func _setup_light_and_sky() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.02
 	env.adjustment_contrast = 1.05
-	env.adjustment_saturation = 1.12
+	env.adjustment_saturation = 1.03
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
 	env.glow_bloom = 0.04
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.90, 0.66, 0.48)
-	env.fog_density = 0.0032
+	env.fog_light_color = Color(0.82, 0.88, 0.89)
+	env.fog_density = 0.0026
 	env.fog_sky_affect = 0.25
 
 	_world_env = WorldEnvironment.new()
@@ -221,9 +221,9 @@ func _setup_light_and_sky() -> void:
 
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Sun"
-	_sun.rotation_degrees = Vector3(-16.0, 108.0, 0.0)
-	_sun.light_color = Color(1.0, 0.74, 0.52)
-	_sun.light_energy = 1.25
+	_sun.rotation_degrees = Vector3(-38.0, 108.0, 0.0)
+	_sun.light_color = Color(1.0, 0.95, 0.85)
+	_sun.light_energy = 1.2
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 70.0
 	add_child(_sun)
